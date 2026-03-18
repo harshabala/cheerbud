@@ -17,7 +17,7 @@ import {
   saveTokens,
   deleteTokens
 } from "./services/googleFitService.js";
-import { fetchAppleHealthSummary } from "./services/appleHealthService.js";
+import { validateAndNormalizeIngest } from "./services/appleHealthService.js";
 
 dotenv.config();
 
@@ -223,23 +223,26 @@ app.post("/api/integrations/google-fit/disconnect", async (_req, res) => {
   res.json({ ok: true });
 });
 
-app.post("/api/integrations/apple-health/sync", async (req, res) => {
-  try {
-    const bridgeUrl = req.body.bridgeUrl || process.env.APPLE_HEALTH_BRIDGE_URL;
-    const apiKey = req.body.apiKey || process.env.APPLE_HEALTH_BRIDGE_KEY;
-
-    const data = await fetchAppleHealthSummary({ bridgeUrl, apiKey });
-
-    const integrationState = await updateIntegration("appleHealth", {
-      connected: true,
-      lastSync: new Date().toISOString(),
-      data
-    });
-
-    res.json({ integration: integrationState });
-  } catch (error) {
-    res.status(400).json({ error: error.message });
+app.post("/api/integrations/apple-health/ingest", (req, res) => {
+  const expectedKey = process.env.APPLE_HEALTH_INGEST_KEY;
+  if (expectedKey && req.headers["x-api-key"] !== expectedKey) {
+    res.status(401).json({ error: "Invalid API key" });
+    return;
   }
+
+  const result = validateAndNormalizeIngest(req.body);
+  if (!result.valid) {
+    res.status(400).json({ error: result.errors.join("; ") });
+    return;
+  }
+
+  updateIntegration("appleHealth", {
+    connected: true,
+    lastSync: new Date().toISOString(),
+    data: result.data
+  }).then((integrationState) => {
+    res.status(201).json({ integration: integrationState });
+  });
 });
 
 app.use((error, _req, res, _next) => {
