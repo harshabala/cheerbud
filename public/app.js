@@ -12,6 +12,20 @@ function showToast(message, type = "success") {
   }, 2800);
 }
 
+// Check for OAuth redirect query params
+(function handleOAuthRedirect() {
+  const params = new URLSearchParams(window.location.search);
+  if (params.has("googleFitConnected")) {
+    showToast("Google Fit connected successfully");
+  } else if (params.has("googleFitError")) {
+    const error = params.get("googleFitError");
+    showToast(`Google Fit connection failed: ${error}`, "error");
+  }
+  if (params.has("googleFitConnected") || params.has("googleFitError")) {
+    window.history.replaceState({}, "", window.location.pathname);
+  }
+})();
+
 async function requestJson(url, options = {}) {
   const response = await fetch(url, options);
   const payload = await response.json();
@@ -45,7 +59,7 @@ function renderCards(summary) {
 
 function renderTrend(trend = []) {
   if (!Array.isArray(trend) || trend.length === 0) {
-    trendNode.innerHTML = `<p class="small-text">No synced trend data yet. Run an integration sync.</p>`;
+    trendNode.innerHTML = `<p class="small-text">No synced trend data yet. Connect an integration and sync.</p>`;
     return;
   }
 
@@ -94,7 +108,60 @@ function renderReports(reports = []) {
     .join("");
 }
 
+function renderGoogleFitSection(integrations) {
+  const gf = integrations.googleFit;
+  const statusNode = document.getElementById("googleFitStatus");
+  const actionsNode = document.getElementById("googleFitActions");
+
+  if (gf?.connected) {
+    const lastSync = gf.lastSync ? new Date(gf.lastSync).toLocaleString() : "Never";
+    statusNode.textContent = `Connected — last synced: ${lastSync}`;
+    actionsNode.innerHTML = `
+      <button id="googleFitSync" class="btn-primary" style="margin-right:8px">Sync Now</button>
+      <button id="googleFitDisconnect" class="btn-secondary">Disconnect</button>
+    `;
+
+    document.getElementById("googleFitSync").addEventListener("click", async () => {
+      try {
+        await requestJson("/api/integrations/google-fit/sync", { method: "POST" });
+        await loadDashboard();
+        showToast("Google Fit synced");
+      } catch (error) {
+        showToast(error.message, "error");
+      }
+    });
+
+    document.getElementById("googleFitDisconnect").addEventListener("click", async () => {
+      try {
+        await requestJson("/api/integrations/google-fit/disconnect", { method: "POST" });
+        await loadDashboard();
+        showToast("Google Fit disconnected");
+      } catch (error) {
+        showToast(error.message, "error");
+      }
+    });
+  } else {
+    statusNode.textContent = "Not connected";
+    actionsNode.innerHTML = `<a href="/api/integrations/google-fit/auth" class="btn-primary" style="display:inline-block;text-decoration:none;text-align:center">Connect Google Fit</a>`;
+  }
+}
+
+function renderAppleHealthSection(integrations) {
+  const ah = integrations.appleHealth;
+  const statusNode = document.getElementById("appleHealthStatus");
+
+  if (ah?.connected) {
+    const lastSync = ah.lastSync ? new Date(ah.lastSync).toLocaleString() : "Never";
+    statusNode.textContent = `Connected — last synced: ${lastSync}`;
+  } else {
+    statusNode.textContent = "Not connected — use the iOS Shortcut below to sync data";
+  }
+}
+
 function renderIntegrationStatus(integrations) {
+  renderGoogleFitSection(integrations);
+  renderAppleHealthSection(integrations);
+
   const lines = [
     ["Google Fit", integrations.googleFit],
     ["Apple Health", integrations.appleHealth]
@@ -144,45 +211,6 @@ document.getElementById("uploadForm").addEventListener("submit", async (event) =
     event.currentTarget.reset();
     await loadDashboard();
     showToast("Report uploaded successfully");
-  } catch (error) {
-    showToast(error.message, "error");
-  }
-});
-
-document.getElementById("googleFitForm").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const form = new FormData(event.currentTarget);
-
-  try {
-    await requestJson("/api/integrations/google-fit/sync", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ accessToken: form.get("accessToken") })
-    });
-
-    await loadDashboard();
-    showToast("Google Fit synced");
-  } catch (error) {
-    showToast(error.message, "error");
-  }
-});
-
-document.getElementById("appleHealthForm").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const form = new FormData(event.currentTarget);
-
-  try {
-    await requestJson("/api/integrations/apple-health/sync", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        bridgeUrl: form.get("bridgeUrl"),
-        apiKey: form.get("apiKey")
-      })
-    });
-
-    await loadDashboard();
-    showToast("Apple Health synced");
   } catch (error) {
     showToast(error.message, "error");
   }
