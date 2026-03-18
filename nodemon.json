@@ -1,0 +1,8 @@
+{
+  "watch": ["src", "public"],
+  "ext": "js,html,css,json",
+  "ignore": ["data/*", "uploads/*", "node_modules/*", ".git/*", "*.log"],
+  "legacyWatch": true,
+  "delay": "300ms",
+  "exec": "node src/server.js"
+}

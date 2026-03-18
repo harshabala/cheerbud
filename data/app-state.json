@@ -1,0 +1,15 @@
+{
+  "reports": [],
+  "integrations": {
+    "googleFit": {
+      "connected": false,
+      "lastSync": null,
+      "data": {}
+    },
+    "appleHealth": {
+      "connected": false,
+      "lastSync": null,
+      "data": {}
+    }
+  }
+}
