@@ -36,29 +36,32 @@
       <section class="panel two-col">
         <div>
           <h2>Integrations</h2>
-          <p class="small-text">Sync Google Fit and Apple Health bridge data.</p>
 
-          <form id="googleFitForm" class="form-stack">
-            <h3>Google Fit Sync</h3>
-            <label>
-              Access Token
-              <input type="password" name="accessToken" placeholder="ya29..." />
-            </label>
-            <button class="btn-primary" type="submit">Sync Google Fit</button>
-          </form>
+          <div class="form-stack">
+            <h3>Google Fit</h3>
+            <div id="googleFitStatus" class="small-text">Checking...</div>
+            <div id="googleFitActions"></div>
+          </div>
 
-          <form id="appleHealthForm" class="form-stack">
-            <h3>Apple Health Sync</h3>
-            <label>
-              Bridge URL
-              <input type="url" name="bridgeUrl" placeholder="https://your-bridge.app" />
-            </label>
-            <label>
-              API Key (optional)
-              <input type="password" name="apiKey" placeholder="Optional key" />
-            </label>
-            <button class="btn-primary" type="submit">Sync Apple Health</button>
-          </form>
+          <div class="form-stack">
+            <h3>Apple Health</h3>
+            <div id="appleHealthStatus" class="small-text">Checking...</div>
+            <div id="appleHealthActions">
+              <details>
+                <summary class="small-text" style="cursor:pointer;color:var(--gold)">Setup Guide (iOS Shortcut)</summary>
+                <ol class="small-text" style="margin-top:8px;padding-left:18px;line-height:1.7">
+                  <li>Open <strong>Shortcuts</strong> app on iPhone</li>
+                  <li>Create new Shortcut</li>
+                  <li>Add <em>Find Health Samples</em> for Steps, Active Energy, Sleep (last 7 days)</li>
+                  <li>Use <em>Get Dictionary</em> to build JSON with keys: <code>steps7d</code>, <code>calories7d</code>, <code>sleepAvgHours</code>, <code>trend</code></li>
+                  <li>Add <em>Get Contents of URL</em> → POST to <code>http://&lt;mac-ip&gt;:3000/api/integrations/apple-health/ingest</code></li>
+                  <li>Set header <code>Content-Type: application/json</code></li>
+                  <li>Optional: add <code>x-api-key</code> header if you set <code>APPLE_HEALTH_INGEST_KEY</code></li>
+                  <li>Automate via <strong>Shortcuts Automations</strong> (e.g. daily at 8 AM)</li>
+                </ol>
+              </details>
+            </div>
+          </div>
 
           <div id="integrationStatus" class="small-text"></div>
         </div>
