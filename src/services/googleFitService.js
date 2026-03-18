@@ -31,6 +31,96 @@ export async function deleteTokens() {
   }
 }
 
+const GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
+const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
+const GOOGLE_FIT_SCOPE = "https://www.googleapis.com/auth/fitness.activity.read";
+
+export function buildAuthUrl({ clientId, redirectUri, state }) {
+  const params = new URLSearchParams({
+    client_id: clientId,
+    redirect_uri: redirectUri,
+    response_type: "code",
+    scope: GOOGLE_FIT_SCOPE,
+    access_type: "offline",
+    prompt: "consent",
+    state
+  });
+  return `${GOOGLE_AUTH_URL}?${params.toString()}`;
+}
+
+export async function exchangeAuthCode({ code, clientId, clientSecret, redirectUri }) {
+  const response = await fetch(GOOGLE_TOKEN_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      code,
+      client_id: clientId,
+      client_secret: clientSecret,
+      redirect_uri: redirectUri,
+      grant_type: "authorization_code"
+    })
+  });
+
+  if (!response.ok) {
+    const text = await response.text();
+    throw new Error(`Token exchange failed (${response.status}): ${text}`);
+  }
+
+  const data = await response.json();
+  return {
+    accessToken: data.access_token,
+    refreshToken: data.refresh_token,
+    expiresAt: Date.now() + data.expires_in * 1000
+  };
+}
+
+export async function refreshAccessToken({ refreshToken, clientId, clientSecret }) {
+  const response = await fetch(GOOGLE_TOKEN_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      refresh_token: refreshToken,
+      client_id: clientId,
+      client_secret: clientSecret,
+      grant_type: "refresh_token"
+    })
+  });
+
+  if (!response.ok) {
+    const text = await response.text();
+    throw new Error(`Token refresh failed (${response.status}): ${text}`);
+  }
+
+  const data = await response.json();
+  return {
+    accessToken: data.access_token,
+    refreshToken,
+    expiresAt: Date.now() + data.expires_in * 1000
+  };
+}
+
+export async function getValidAccessToken({ clientId, clientSecret }) {
+  const tokens = await loadTokens();
+  if (!tokens) return null;
+
+  if (Date.now() < tokens.expiresAt - 60_000) {
+    return tokens.accessToken;
+  }
+
+  try {
+    const refreshed = await refreshAccessToken({
+      refreshToken: tokens.refreshToken,
+      clientId,
+      clientSecret
+    });
+    await saveTokens(refreshed);
+    return refreshed.accessToken;
+  } catch {
+    await deleteTokens();
+    return null;
+  }
+}
+
 function sumPointValues(points = []) {
   return points.reduce((total, point) => {
     const values = point.value || [];
