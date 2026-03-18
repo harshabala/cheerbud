@@ -1,33 +1,49 @@
-export async function fetchAppleHealthSummary({ bridgeUrl, apiKey }) {
-  if (!bridgeUrl) {
-    throw new Error(
-      "Apple Health bridge URL is required. Direct Apple Health cloud API access is not available for web apps."
-    );
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+export function validateAndNormalizeIngest(body) {
+  const errors = [];
+
+  if (typeof body.steps7d !== "number" || body.steps7d < 0) {
+    errors.push("steps7d must be a number >= 0");
   }
-
-  const normalizedUrl = bridgeUrl.endsWith("/") ? `${bridgeUrl}summary?range=7d` : `${bridgeUrl}/summary?range=7d`;
-
-  const response = await fetch(normalizedUrl, {
-    headers: {
-      ...(apiKey ? { "x-api-key": apiKey } : {})
+  if (typeof body.calories7d !== "number" || body.calories7d < 0) {
+    errors.push("calories7d must be a number >= 0");
+  }
+  if (typeof body.sleepAvgHours !== "number" || body.sleepAvgHours < 0) {
+    errors.push("sleepAvgHours must be a number >= 0");
+  }
+  if (!Array.isArray(body.trend)) {
+    errors.push("trend must be an array");
+  } else {
+    for (let i = 0; i < body.trend.length; i++) {
+      const item = body.trend[i];
+      if (typeof item.date !== "string" || !DATE_RE.test(item.date)) {
+        errors.push(`trend[${i}].date must be a YYYY-MM-DD string`);
+      }
+      if (typeof item.steps !== "number" || item.steps < 0) {
+        errors.push(`trend[${i}].steps must be a number >= 0`);
+      }
+      if (typeof item.calories !== "number" || item.calories < 0) {
+        errors.push(`trend[${i}].calories must be a number >= 0`);
+      }
     }
-  });
-
-  if (!response.ok) {
-    const details = await response.text();
-    throw new Error(`Apple Health bridge sync failed (${response.status}): ${details}`);
   }
 
-  const payload = await response.json();
+  if (errors.length > 0) {
+    return { valid: false, errors };
+  }
 
   return {
-    provider: "appleHealth",
-    syncedAt: new Date().toISOString(),
-    totals: {
-      steps7d: Number(payload.steps7d || 0),
-      calories7d: Number(payload.calories7d || 0),
-      sleepAvgHours: Number(payload.sleepAvgHours || 0)
-    },
-    trend: Array.isArray(payload.trend) ? payload.trend : []
+    valid: true,
+    data: {
+      provider: "appleHealth",
+      syncedAt: new Date().toISOString(),
+      totals: {
+        steps7d: body.steps7d,
+        calories7d: body.calories7d,
+        sleepAvgHours: body.sleepAvgHours
+      },
+      trend: body.trend
+    }
   };
 }
