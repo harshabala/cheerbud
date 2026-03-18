@@ -8,7 +8,15 @@ import express from "express";
 import multer from "multer";
 
 import { getState, addReport, updateIntegration } from "./store/dataStore.js";
-import { fetchGoogleFitSummary } from "./services/googleFitService.js";
+import {
+  fetchGoogleFitSummary,
+  buildAuthUrl,
+  exchangeAuthCode,
+  getValidAccessToken,
+  loadTokens,
+  saveTokens,
+  deleteTokens
+} from "./services/googleFitService.js";
 import { fetchAppleHealthSummary } from "./services/appleHealthService.js";
 
 dotenv.config();
@@ -21,6 +29,7 @@ const uploadsDir = path.resolve(__dirname, "../uploads");
 await fs.mkdir(uploadsDir, { recursive: true });
 
 const app = express();
+let pendingOAuthState = null;
 const preferredPort = Number(process.env.PORT || 3000);
 
 app.use(express.json());
@@ -124,9 +133,72 @@ app.post("/api/reports/upload", upload.single("report"), async (req, res) => {
   res.status(201).json({ report });
 });
 
-app.post("/api/integrations/google-fit/sync", async (req, res) => {
+app.get("/api/integrations/google-fit/auth", (_req, res) => {
+  const clientId = process.env.GOOGLE_CLIENT_ID;
+  const redirectUri = process.env.GOOGLE_REDIRECT_URI || "http://localhost:3000/api/integrations/google-fit/callback";
+
+  if (!clientId) {
+    res.status(500).json({ error: "GOOGLE_CLIENT_ID not configured." });
+    return;
+  }
+
+  pendingOAuthState = crypto.randomUUID();
+  const url = buildAuthUrl({ clientId, redirectUri, state: pendingOAuthState });
+  res.redirect(url);
+});
+
+app.get("/api/integrations/google-fit/callback", async (req, res) => {
+  const { code, state, error } = req.query;
+
+  if (error) {
+    res.redirect(`/?googleFitError=${encodeURIComponent(error)}`);
+    return;
+  }
+
+  if (!state || state !== pendingOAuthState) {
+    res.redirect("/?googleFitError=invalid_state");
+    return;
+  }
+  pendingOAuthState = null;
+
+  const clientId = process.env.GOOGLE_CLIENT_ID;
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+  const redirectUri = process.env.GOOGLE_REDIRECT_URI || "http://localhost:3000/api/integrations/google-fit/callback";
+
   try {
-    const accessToken = req.body.accessToken || process.env.GOOGLE_FIT_ACCESS_TOKEN;
+    const tokens = await exchangeAuthCode({ code, clientId, clientSecret, redirectUri });
+    await saveTokens(tokens);
+
+    let data = {};
+    try {
+      data = await fetchGoogleFitSummary({ accessToken: tokens.accessToken });
+    } catch {
+      // Initial fetch failed — connection is still valid, data will be empty
+    }
+
+    await updateIntegration("googleFit", {
+      connected: true,
+      lastSync: new Date().toISOString(),
+      data
+    });
+
+    res.redirect("/?googleFitConnected=1");
+  } catch {
+    res.redirect("/?googleFitError=token_exchange_failed");
+  }
+});
+
+app.post("/api/integrations/google-fit/sync", async (_req, res) => {
+  try {
+    const clientId = process.env.GOOGLE_CLIENT_ID;
+    const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+
+    const accessToken = await getValidAccessToken({ clientId, clientSecret });
+    if (!accessToken) {
+      res.status(400).json({ error: "Google Fit not connected. Please connect first." });
+      return;
+    }
+
     const data = await fetchGoogleFitSummary({ accessToken });
 
     const integrationState = await updateIntegration("googleFit", {
@@ -139,6 +211,16 @@ app.post("/api/integrations/google-fit/sync", async (req, res) => {
   } catch (error) {
     res.status(400).json({ error: error.message });
   }
+});
+
+app.post("/api/integrations/google-fit/disconnect", async (_req, res) => {
+  await deleteTokens();
+  await updateIntegration("googleFit", {
+    connected: false,
+    lastSync: null,
+    data: {}
+  });
+  res.json({ ok: true });
 });
 
 app.post("/api/integrations/apple-health/sync", async (req, res) => {
