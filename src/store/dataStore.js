@@ -4,7 +4,9 @@ import { fileURLToPath } from "node:url";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const stateFilePath = path.resolve(__dirname, "../../data/app-state.json");
+const DATA_DIR = process.env.CHEERBUD_DATA_DIR
+  || path.resolve(__dirname, "../../data");
+const stateFilePath = path.join(DATA_DIR, "app-state.json");
 
 const defaultState = {
   reports: [],
@@ -18,6 +20,7 @@ async function ensureStateFile() {
   try {
     await fs.access(stateFilePath);
   } catch {
+    await fs.mkdir(DATA_DIR, { recursive: true });
     await fs.writeFile(stateFilePath, JSON.stringify(defaultState, null, 2), "utf8");
   }
 }

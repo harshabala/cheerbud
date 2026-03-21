@@ -4,8 +4,9 @@ import { fileURLToPath } from "node:url";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const TOKEN_PATH = path.resolve(__dirname, "../../data/google-fit-tokens.json");
-const DATA_DIR = path.resolve(__dirname, "../../data");
+const DATA_DIR = process.env.CHEERBUD_DATA_DIR
+  || path.resolve(__dirname, "../../data");
+const TOKEN_PATH = path.join(DATA_DIR, "google-fit-tokens.json");
 
 const GOOGLE_FIT_AGGREGATE_URL = "https://www.googleapis.com/fitness/v1/users/me/dataset:aggregate";
 
