@@ -18,6 +18,10 @@ import {
   deleteTokens
 } from "./services/googleFitService.js";
 import { validateAndNormalizeIngest } from "./services/appleHealthService.js";
+import { logger } from "./utils/logger.js";
+import { catchAsync } from "./utils/catchAsync.js";
+import { validateEnv } from "./utils/validateEnv.js";
+import { helmetMiddleware, corsMiddleware, apiLimiter, authLimiter } from "./middleware/security.js";
 
 dotenv.config();
 
@@ -29,6 +33,10 @@ const uploadsDir = path.resolve(__dirname, "../uploads");
 await fs.mkdir(uploadsDir, { recursive: true });
 
 const app = express();
+
+app.use(helmetMiddleware);
+app.use(corsMiddleware());
+
 let pendingOAuthState = null;
 const preferredPort = Number(process.env.PORT || 3000);
 
@@ -36,6 +44,15 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use("/uploads", express.static(uploadsDir));
 app.use(express.static(publicDir));
+
+app.use("/api/", apiLimiter);
+app.use("/api/integrations/google-fit/auth", authLimiter);
+app.use("/api/integrations/google-fit/callback", authLimiter);
+
+app.use("/api/", (req, _res, next) => {
+  logger.info("API request", { method: req.method, path: req.path });
+  next();
+});
 
 const storage = multer.diskStorage({
   destination: (_req, _file, cb) => cb(null, uploadsDir),
@@ -99,22 +116,28 @@ function buildDashboard(state) {
 }
 
 app.get("/api/health", (_req, res) => {
-  res.json({ status: "ok", timestamp: new Date().toISOString() });
+  res.json({ success: true, data: { status: "ok", timestamp: new Date().toISOString() } });
 });
 
-app.get("/api/dashboard", async (_req, res) => {
+app.get("/api/dashboard", catchAsync(async (_req, res) => {
   const state = await getState();
-  res.json(buildDashboard(state));
-});
+  res.json({ success: true, data: buildDashboard(state) });
+}));
 
-app.get("/api/reports", async (_req, res) => {
+app.get("/api/reports", catchAsync(async (_req, res) => {
   const state = await getState();
-  res.json({ reports: state.reports });
-});
+  res.json({ success: true, data: { reports: state.reports } });
+}));
 
-app.post("/api/reports/upload", upload.single("report"), async (req, res) => {
+app.post("/api/reports/upload", upload.single("report"), catchAsync(async (req, res) => {
   if (!req.file) {
-    res.status(400).json({ error: "No report file uploaded." });
+    res.status(400).json({ success: false, error: "No report file uploaded." });
+    return;
+  }
+
+  const notes = req.body.notes || "";
+  if (/<[^>]*>/.test(notes)) {
+    res.status(400).json({ success: false, error: "Notes must not contain HTML." });
     return;
   }
 
@@ -124,21 +147,21 @@ app.post("/api/reports/upload", upload.single("report"), async (req, res) => {
     storedName: req.file.filename,
     mimeType: req.file.mimetype,
     size: req.file.size,
-    notes: req.body.notes || "",
+    notes,
     uploadedAt: new Date().toISOString(),
     path: `/uploads/${req.file.filename}`
   };
 
   await addReport(report);
-  res.status(201).json({ report });
-});
+  res.status(201).json({ success: true, data: { report } });
+}));
 
 app.get("/api/integrations/google-fit/auth", (_req, res) => {
   const clientId = process.env.GOOGLE_CLIENT_ID;
   const redirectUri = process.env.GOOGLE_REDIRECT_URI || "http://localhost:3000/api/integrations/google-fit/callback";
 
   if (!clientId) {
-    res.status(500).json({ error: "GOOGLE_CLIENT_ID not configured." });
+    res.status(500).json({ success: false, error: "GOOGLE_CLIENT_ID not configured." });
     return;
   }
 
@@ -188,74 +211,75 @@ app.get("/api/integrations/google-fit/callback", async (req, res) => {
   }
 });
 
-app.post("/api/integrations/google-fit/sync", async (_req, res) => {
-  try {
-    const clientId = process.env.GOOGLE_CLIENT_ID;
-    const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+app.post("/api/integrations/google-fit/sync", catchAsync(async (_req, res) => {
+  const clientId = process.env.GOOGLE_CLIENT_ID;
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
 
-    const accessToken = await getValidAccessToken({ clientId, clientSecret });
-    if (!accessToken) {
-      res.status(400).json({ error: "Google Fit not connected. Please connect first." });
-      return;
-    }
-
-    const data = await fetchGoogleFitSummary({ accessToken });
-
-    const integrationState = await updateIntegration("googleFit", {
-      connected: true,
-      lastSync: new Date().toISOString(),
-      data
-    });
-
-    res.json({ integration: integrationState });
-  } catch (error) {
-    res.status(400).json({ error: error.message });
+  const accessToken = await getValidAccessToken({ clientId, clientSecret });
+  if (!accessToken) {
+    res.status(400).json({ success: false, error: "Google Fit not connected. Please connect first." });
+    return;
   }
-});
 
-app.post("/api/integrations/google-fit/disconnect", async (_req, res) => {
+  const data = await fetchGoogleFitSummary({ accessToken });
+
+  const integrationState = await updateIntegration("googleFit", {
+    connected: true,
+    lastSync: new Date().toISOString(),
+    data
+  });
+
+  res.json({ success: true, data: { integration: integrationState } });
+}));
+
+app.post("/api/integrations/google-fit/disconnect", catchAsync(async (_req, res) => {
   await deleteTokens();
   await updateIntegration("googleFit", {
     connected: false,
     lastSync: null,
     data: {}
   });
-  res.json({ ok: true });
-});
+  res.json({ success: true, data: {} });
+}));
 
-app.post("/api/integrations/apple-health/ingest", (req, res) => {
+app.post("/api/integrations/apple-health/ingest", catchAsync(async (req, res) => {
   const expectedKey = process.env.APPLE_HEALTH_INGEST_KEY;
   if (expectedKey && req.headers["x-api-key"] !== expectedKey) {
-    res.status(401).json({ error: "Invalid API key" });
+    res.status(401).json({ success: false, error: "Invalid API key" });
     return;
   }
 
   const result = validateAndNormalizeIngest(req.body);
   if (!result.valid) {
-    res.status(400).json({ error: result.errors.join("; ") });
+    res.status(400).json({ success: false, error: result.errors.join("; ") });
     return;
   }
 
-  updateIntegration("appleHealth", {
+  const integrationState = await updateIntegration("appleHealth", {
     connected: true,
     lastSync: new Date().toISOString(),
     data: result.data
-  }).then((integrationState) => {
-    res.status(201).json({ integration: integrationState });
   });
-});
 
-app.use((error, _req, res, _next) => {
-  if (error instanceof multer.MulterError) {
-    res.status(400).json({ error: error.message });
-    return;
-  }
-
-  res.status(400).json({ error: error.message || "Unexpected error" });
-});
+  res.status(201).json({ success: true, data: { integration: integrationState } });
+}));
 
 app.get("*", (_req, res) => {
   res.sendFile(path.join(publicDir, "index.html"));
+});
+
+// Error handler — MUST be after all routes
+app.use((error, _req, res, _next) => {
+  logger.error("Unhandled error", { message: error.message, stack: error.stack });
+
+  if (error instanceof multer.MulterError) {
+    res.status(400).json({ success: false, error: error.message });
+    return;
+  }
+
+  const statusCode = error.statusCode || 500;
+  const message = statusCode === 500 ? "Internal server error" : (error.message || "Unexpected error");
+  res.status(statusCode).json({ success: false, error: message });
 });
 
 function startServer(port, maxFallbacks = 20) {
@@ -264,19 +288,19 @@ function startServer(port, maxFallbacks = 20) {
 
   const listen = () => {
     const server = app.listen(currentPort, () => {
-      console.log(`Health app running on http://localhost:${currentPort}`);
+      logger.info(`Health app running on http://localhost:${currentPort}`);
     });
 
     server.once("error", (error) => {
       if (error?.code === "EADDRINUSE" && attempts < maxFallbacks) {
         attempts += 1;
         currentPort += 1;
-        console.warn(`Port ${currentPort - 1} is busy, retrying on ${currentPort}...`);
+        logger.warn(`Port ${currentPort - 1} is busy, retrying on ${currentPort}...`);
         listen();
         return;
       }
 
-      console.error(`Failed to start server: ${error.message}`);
+      logger.error(`Failed to start server: ${error.message}`);
       process.exit(1);
     });
   };
@@ -284,4 +308,5 @@ function startServer(port, maxFallbacks = 20) {
   listen();
 }
 
+validateEnv();
 startServer(preferredPort);
