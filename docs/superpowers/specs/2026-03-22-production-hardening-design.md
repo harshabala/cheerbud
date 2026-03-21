@@ -8,7 +8,7 @@
 
 Harden CheerBud for production use as a paid product. Five improvements: security middleware, robust error handling, startup env validation, structured logging, and consistent API response shapes.
 
-## Task 2: Input Validation & Security Hardening
+## Task 1: Input Validation & Security Hardening
 
 ### Dependencies
 - `express-rate-limit` — rate limiting
@@ -19,22 +19,26 @@ Harden CheerBud for production use as a paid product. Five improvements: securit
 
 **Create `src/middleware/security.js`:**
 - Export `helmetMiddleware` — helmet with sensible defaults
-- Export `corsMiddleware` — cors configured via `ALLOWED_ORIGINS` env var (comma-separated), defaults to same-origin
+- Export `corsMiddleware` — cors configured via `ALLOWED_ORIGINS` env var (comma-separated). When unset, blocks all cross-origin requests (`origin: false`).
 - Export `apiLimiter` — 100 requests/min on `/api/` routes
-- Export `authLimiter` — 10 requests/min on auth endpoints (`/api/integrations/google-fit/auth`, `/api/integrations/google-fit/callback`)
+- Export `authLimiter` — 10 requests/min on auth endpoints
 
 **Modify `src/server.js`:**
 - Apply helmet and cors as top-level middleware
 - Apply `apiLimiter` to `/api/` routes
 - Apply `authLimiter` to auth-specific routes
-- Sanitize `req.body.notes` in report upload — strip HTML tags via simple regex replace (`/<[^>]*>/g, ""`)
+- Sanitize `req.body.notes` in report upload — reject if it contains HTML tags (validation, not stripping). Return 400 with clear error message.
+- Upload size limit: keep at 15 MB (appropriate for PDF lab reports with images)
+
+### Known risks
+- `pendingOAuthState` is an in-memory singleton — only supports one concurrent OAuth flow. Acceptable for single-user local use during validation phase. Must be refactored to session-based or Map-based storage before multi-user deployment.
 
 ### .env.example additions
 ```
 ALLOWED_ORIGINS=http://localhost:3000
 ```
 
-## Task 3: Error Handling Improvements
+## Task 2: Error Handling Improvements
 
 **Create `src/utils/catchAsync.js`:**
 ```js
@@ -47,47 +51,47 @@ export function catchAsync(fn) {
 
 **Modify `src/server.js`:**
 - Wrap all async route handlers with `catchAsync()`
-- Improve global error handler: log error with stack trace, distinguish operational vs programming errors, return 500 for unexpected errors
+- Remove inner try/catch blocks from routes that are wrapped with catchAsync — let errors propagate to the global error handler. Exception: routes that need to handle errors differently (e.g., Google Fit callback returns redirects on error, not JSON) keep their own try/catch.
+- Improve global error handler: log error with stack trace, return 500 for unexpected errors, hide stack traces in production (`NODE_ENV=production`)
+- Move global error handler AFTER the catch-all `app.get("*")` route (Express requires error middleware after all routes)
 - The apple-health ingest route currently uses `.then()` instead of async/await — convert to async/await wrapped in catchAsync
 
-## Task 4: Environment Variable Validation
+## Task 3: Environment Variable Validation
 
 **Create `src/utils/validateEnv.js`:**
 - `validateEnv()` function called at startup before `startServer()`
 - Required: `PORT` (with default 3000, so just validate it's a number if set)
-- Warn if missing: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `APPLE_HEALTH_INGEST_KEY`
+- Warn if missing: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`
+- Warn with security note if `APPLE_HEALTH_INGEST_KEY` is unset (endpoint accepts unauthenticated requests)
 - Log which integrations are available based on configured vars
 - Never fail-fast for optional vars — just warn. The app should start even without Google/Apple configured.
 
-## Task 5: Structured Logging
+## Task 4: Structured Logging
 
 **Create `src/utils/logger.js`:**
 ```js
-const levels = { info: "INFO", warn: "WARN", error: "ERROR" };
-
-function log(level, message, meta = {}) {
+function formatLog(level, message, meta = {}) {
   const entry = {
     timestamp: new Date().toISOString(),
     level,
     message,
-    ...meta
+    ...(Object.keys(meta).length > 0 ? meta : {}),
   };
-  const fn = level === "ERROR" ? console.error : level === "WARN" ? console.warn : console.log;
-  fn(JSON.stringify(entry));
+  return JSON.stringify(entry);
 }
 
 export const logger = {
-  info: (msg, meta) => log("INFO", msg, meta),
-  warn: (msg, meta) => log("WARN", msg, meta),
-  error: (msg, meta) => log("ERROR", msg, meta),
+  info(message, meta) { console.log(formatLog("INFO", message, meta)); },
+  warn(message, meta) { console.warn(formatLog("WARN", message, meta)); },
+  error(message, meta) { console.error(formatLog("ERROR", message, meta)); },
 };
 ```
 
 **Modify `src/server.js`:**
 - Replace all `console.log/warn/error` with `logger.info/warn/error`
-- Add request logging: log method + path for each API request (simple middleware, not a full morgan setup)
+- Add request logging: log method + path for each API request (simple middleware)
 
-## Task 6: API Response Standardization
+## Task 5: API Response Standardization
 
 **Consistent envelope for all endpoints:**
 
@@ -115,8 +119,9 @@ Error:
 | All errors | `{ error: "..." }` | `{ success: false, error: "..." }` |
 
 **Modify `public/app.js`:**
-- Update all `fetch` response handlers to read from `response.data.*` instead of `response.*`
-- This is a breaking change to the API — frontend must be updated in the same commit
+- Update `requestJson()` helper to unwrap the envelope centrally — return `payload.data` instead of `payload`. All downstream callers (dashboard, reports, integrations) already use properties like `data.summary`, so they work unchanged.
+- Update the upload form handler (which bypasses `requestJson` and uses `fetch` directly) to handle the new envelope.
+- This is a breaking change to the API — frontend must be updated in the same commit as the backend.
 
 ## File Map
 
@@ -134,6 +139,8 @@ Error:
 ## Out of Scope
 
 - Authentication/authorization system
+- Session-based OAuth state (flagged as known risk, deferred to multi-user phase)
 - HTTPS/TLS (handled at deployment layer)
 - Database migration
 - Frontend security (CSP fine-tuning, etc.)
+- `NODE_ENV`-based configuration beyond error detail visibility
