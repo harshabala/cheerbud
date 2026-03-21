@@ -30,11 +30,11 @@ async function requestJson(url, options = {}) {
   const response = await fetch(url, options);
   const payload = await response.json();
 
-  if (!response.ok) {
+  if (!response.ok || payload.success === false) {
     throw new Error(payload.error || "Request failed");
   }
 
-  return payload;
+  return payload.data;
 }
 
 function renderCards(summary) {
@@ -197,16 +197,14 @@ document.getElementById("uploadForm").addEventListener("submit", async (event) =
   const formData = new FormData(event.currentTarget);
 
   try {
-    await fetch("/api/reports/upload", {
+    const response = await fetch("/api/reports/upload", {
       method: "POST",
-      body: formData
-    }).then(async (response) => {
-      const payload = await response.json();
-      if (!response.ok) {
-        throw new Error(payload.error || "Upload failed");
-      }
-      return payload;
+      body: formData,
     });
+    const payload = await response.json();
+    if (!response.ok || payload.success === false) {
+      throw new Error(payload.error || "Upload failed");
+    }
 
     event.currentTarget.reset();
     await loadDashboard();
