@@ -884,6 +884,56 @@ app.post("/api/sync/trigger", requireRateLimit(rateLimiters.default), async (req
   });
 });
 
+app.get("/api/export", async (req, res) => {
+  const sessionId = req.headers["x-session-id"];
+  if (!sessionId) return res.status(401).json({ error: "Not authenticated" });
+
+  const session = await sessionStore.getSession(sessionId);
+  if (!session) return res.status(401).json({ error: "Session expired" });
+
+  const admin = await store.getUser(session.userId);
+  if (!admin || !admin.isAdmin) return res.status(403).json({ error: "Admin access required" });
+
+  const state = await store.getState();
+
+  const exportState = {
+    ...state,
+    users: Object.fromEntries(
+      Object.entries(state.users).map(([id, u]) => [id, { ...u, pinHash: undefined }])
+    )
+  };
+
+  await auditLog({ type: "EXPORT", adminUserId: session.userId });
+
+  res.json(exportState);
+});
+
+app.post("/api/import", async (req, res) => {
+  const sessionId = req.headers["x-session-id"];
+  if (!sessionId) return res.status(401).json({ error: "Not authenticated" });
+
+  const session = await sessionStore.getSession(sessionId);
+  if (!session) return res.status(401).json({ error: "Session expired" });
+
+  const admin = await store.getUser(session.userId);
+  if (!admin || !admin.isAdmin) return res.status(403).json({ error: "Admin access required" });
+
+  const { state } = req.body || {};
+  if (!state || typeof state !== "object") {
+    return res.status(400).json({ error: "state object required" });
+  }
+
+  if (!state.users || !state.userData || !state.version) {
+    return res.status(400).json({ error: "Invalid state format" });
+  }
+
+  await store.saveState(state);
+
+  await auditLog({ type: "IMPORT", adminUserId: session.userId });
+
+  res.json({ ok: true });
+});
+
 app.use((error, _req, res, _next) => {
   if (error instanceof multer.MulterError) {
     res.status(400).json({ error: error.message });
