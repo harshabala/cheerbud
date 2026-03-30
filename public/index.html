@@ -122,6 +122,11 @@
             <button class="dropdown-item" id="myProfileBtn">My Profile</button>
             <button class="dropdown-item" id="changePinBtn">Change PIN</button>
             <div class="dropdown-divider"></div>
+            <button class="dropdown-item" id="aiInsightsBtn">AI Insights</button>
+            <button class="dropdown-item" id="aiSettingsBtn">AI Settings</button>
+            <button class="dropdown-item" id="syncStatusBtn">
+              <span>Cloud Backup</span>
+            </button>
             <button class="dropdown-item" id="manageUsersBtn" style="display:none;">Manage Users</button>
             <div class="dropdown-divider"></div>
             <button class="dropdown-item" id="logoutBtn">Switch User</button>
@@ -212,6 +217,31 @@
       <section class="panel">
         <h2>Recent Reports</h2>
         <ul id="reportList" class="report-list"></ul>
+      </section>
+
+      <section id="aiInsightsPanel" class="panel" style="display:none;">
+        <div class="panel-title-row">
+          <h2>AI Health Insights</h2>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <span id="insightsToggleStatus" class="small-text"></span>
+            <button id="closeAiPanel" class="btn-secondary">Close</button>
+            <button id="generateInsightsBtn" class="btn-primary">Generate Insights</button>
+          </div>
+        </div>
+        
+        <div id="insightsContent">
+          <div id="insightsEmpty" class="insights-empty">
+            <p class="small-text">No insights generated yet. Click "Generate Insights" to get AI-powered health analysis.</p>
+          </div>
+          <div id="insightsLoading" class="insights-loading" style="display:none;">
+            <div class="spinner-large"></div>
+            <p class="small-text">Generating insights...</p>
+          </div>
+          <div id="insightsResult" class="insights-result" style="display:none;">
+            <div id="insightsText" class="insights-text"></div>
+            <p id="insightsMeta" class="small-text" style="margin-top:12px;color:var(--muted);"></p>
+          </div>
+        </div>
       </section>
     </main>
 

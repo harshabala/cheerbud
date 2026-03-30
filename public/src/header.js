@@ -18,6 +18,8 @@ export function initHeaderEvents() {
   const manageUsersBtn = document.getElementById('manageUsersBtn');
   const settingsPanel = document.getElementById('settingsPanel');
   const closeSettingsBtn = document.getElementById('closeSettingsBtn');
+  const aiSettingsBtn = document.getElementById('aiSettingsBtn');
+  const syncStatusBtn = document.getElementById('syncStatusBtn');
   
   dropdownBtn?.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -61,6 +63,11 @@ export function initHeaderEvents() {
     document.querySelectorAll('.container > section').forEach(s => {
       s.style.display = '';
     });
+  });
+
+  syncStatusBtn?.addEventListener('click', async () => {
+    dropdownMenu?.classList.remove('open');
+    await showSyncModal();
   });
   
   document.getElementById('settingsAddUserForm')?.addEventListener('submit', async (e) => {
@@ -214,6 +221,173 @@ function showChangePinDialog() {
       if (typeof window.showToast === 'function') window.showToast('PIN changed successfully');
     } catch (err) {
       if (typeof window.showToast === 'function') window.showToast('Connection error', 'error');
+    }
+  });
+}
+
+async function showAiSettingsModal() {
+  const existing = document.querySelector('.modal-overlay');
+  if (existing) existing.remove();
+
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.innerHTML = `
+    <div style="background:var(--bg-elev);border:1px solid var(--border);border-radius:14px;padding:28px;width:min(400px,90%);">
+      <h3 style="font-family:Cinzel,serif;color:var(--gold);margin-bottom:12px;">AI Health Insights</h3>
+
+      <div style="background:rgba(212,175,55,0.08);border:1px solid rgba(212,175,55,0.3);border-radius:10px;padding:14px;margin-bottom:16px;font-size:0.85rem;line-height:1.6;color:var(--muted);">
+        <strong style="color:var(--gold);">Your Privacy</strong><br>
+        When AI insights are enabled, your health data (steps, calories, sleep, and report summaries) is sent to OpenAI for analysis.
+        Raw uploaded files are never sent. You can disable or delete insights at any time.
+      </div>
+
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+        <div>
+          <div style="font-weight:600;">Enable AI Insights</div>
+          <div class="small-text" style="color:var(--muted);">Allow CheerBud to analyze your data with AI</div>
+        </div>
+        <label class="toggle-switch">
+          <input type="checkbox" id="aiEnabledToggle">
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+
+      <div id="apiKeySection" style="margin-bottom:16px;">
+        <label style="font-size:0.85rem;color:var(--muted);display:block;margin-bottom:6px;">
+          OpenAI API Key (optional)
+          <span class="small-text" style="display:block;color:var(--gold-soft);">Use your own key for more requests</span>
+        </label>
+        <input type="password" id="aiApiKeyInput" placeholder="sk-..." style="width:100%;background:#080808;color:var(--text);border:1px solid rgba(212,175,55,0.4);border-radius:10px;padding:10px;" />
+      </div>
+
+      <div style="display:flex;gap:8px;">
+        <button id="saveAiSettings" class="btn-primary" style="flex:1;">Save</button>
+        <button id="closeAiSettingsModal" class="btn-secondary">Cancel</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) overlay.remove();
+  });
+
+  document.getElementById('closeAiSettingsModal')?.addEventListener('click', () => overlay.remove());
+
+  try {
+    const data = await api('/api/insights/settings');
+    document.getElementById('aiEnabledToggle').checked = data.settings?.enabled || false;
+    if (data.settings?.apiKey) {
+      document.getElementById('aiApiKeyInput').value = data.settings.apiKey;
+    }
+  } catch {}
+
+  document.getElementById('saveAiSettings')?.addEventListener('click', async () => {
+    const enabled = document.getElementById('aiEnabledToggle').checked;
+    const apiKey = document.getElementById('aiApiKeyInput').value.trim();
+
+    try {
+      await api('/api/insights/settings', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled, ...(apiKey ? { apiKey } : {}) })
+      });
+      overlay.remove();
+      if (typeof window.showToast === 'function') window.showToast('AI settings saved');
+    } catch (err) {
+      if (typeof window.showToast === 'function') window.showToast(err.message, 'error');
+    }
+  });
+}
+
+async function showSyncModal() {
+  const existing = document.querySelector('.modal-overlay');
+  if (existing) existing.remove();
+
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+
+  let status = { enabled: false, iCloudAvailable: false, lastSyncedAt: null };
+  try {
+    const res = await api('/api/sync/status');
+    status = res;
+  } catch {}
+
+  overlay.innerHTML = `
+    <div style="background:var(--bg-elev);border:1px solid var(--border);border-radius:14px;padding:28px;width:min(400px,90%);">
+      <h3 style="font-family:Cinzel,serif;color:var(--gold);margin-bottom:12px;">Cloud Backup</h3>
+
+      ${!status.iCloudAvailable ? `
+        <div style="background:rgba(255,113,113,0.1);border:1px solid rgba(255,113,113,0.4);border-radius:10px;padding:12px;margin-bottom:16px;font-size:0.85rem;color:var(--danger);">
+          iCloud Drive is not available on this Mac. Sign in to iCloud in System Settings to enable backup.
+        </div>
+      ` : `
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+          <div>
+            <div style="font-weight:600;">Enable iCloud Backup</div>
+            <div class="small-text" style="color:var(--muted);">Sync your data across devices via iCloud Drive</div>
+          </div>
+          <label class="toggle-switch">
+            <input type="checkbox" id="syncEnabledToggle" ${status.enabled ? 'checked' : ''} ${!status.iCloudAvailable ? 'disabled' : ''}>
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+
+        ${status.lastSyncedAt ? `
+          <p class="small-text" style="color:var(--muted);margin-bottom:16px;">
+            Last synced: ${new Date(status.lastSyncedAt).toLocaleString()}
+          </p>
+        ` : ''}
+
+        <button id="triggerSyncBtn" class="btn-secondary" style="width:100%;margin-bottom:12px;">
+          Sync Now
+        </button>
+      `}
+
+      <div style="background:rgba(212,175,55,0.08);border:1px solid rgba(212,175,55,0.2);border-radius:10px;padding:12px;margin-top:8px;font-size:0.82rem;color:var(--muted);line-height:1.6;">
+        <strong style="color:var(--gold);">How it works</strong><br>
+        Your data is stored in your personal iCloud Drive. Last-write-wins is used for conflicts, with overwritten data saved to a conflicts folder.
+      </div>
+
+      <button id="closeSyncModal" class="btn-secondary" style="width:100%;margin-top:12px;">Close</button>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) overlay.remove();
+  });
+
+  document.getElementById('closeSyncModal')?.addEventListener('click', () => overlay.remove());
+
+  document.getElementById('syncEnabledToggle')?.addEventListener('change', async (e) => {
+    try {
+      await api('/api/sync/settings', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled: e.target.checked })
+      });
+      window.showToast(e.target.checked ? 'iCloud backup enabled' : 'iCloud backup disabled');
+      overlay.remove();
+      await showSyncModal();
+    } catch (err) {
+      window.showToast(err.message, 'error');
+    }
+  });
+
+  document.getElementById('triggerSyncBtn')?.addEventListener('click', async () => {
+    const btn = document.getElementById('triggerSyncBtn');
+    if (!btn) return;
+    btn.disabled = true;
+    btn.textContent = 'Syncing...';
+    try {
+      await api('/api/sync/trigger', { method: 'POST' });
+      window.showToast('Sync complete');
+      overlay.remove();
+    } catch (err) {
+      window.showToast(err.message, 'error');
+      btn.disabled = false;
+      btn.textContent = 'Sync Now';
     }
   });
 }
