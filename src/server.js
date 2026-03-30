@@ -8,6 +8,10 @@ import dotenv from "dotenv";
 import express from "express";
 import multer from "multer";
 
+import bcrypt from "bcrypt";
+import { createSessionStore } from "./auth/sessionStore.js";
+import { hashPin, verifyPin } from "./auth/pin.js";
+import { createRequireSession, createRequireAdmin } from "./auth/middleware.js";
 import { createDataStore } from "./store/dataStore.js";
 import { fetchGoogleFitSummary } from "./services/googleFitService.js";
 import { fetchAppleHealthSummary } from "./services/appleHealthService.js";
@@ -39,6 +43,12 @@ const uploadsDir = process.env.CHEERBUD_UPLOADS_DIR
 await fs.mkdir(uploadsDir, { recursive: true });
 
 const store = createDataStore({ storageDir: configuredStorageDir });
+
+const PEPPER = process.env.CHEERBUD_PEPPER || "dev-pepper-change-in-production-32chars!";
+const sessionStore = createSessionStore();
+
+const loginAttempts = new Map();
+const LOGIN_RATE_LIMIT = 10;
 
 const app = express();
 const preferredPort = Number(process.env.PORT || 3000);
@@ -392,6 +402,203 @@ app.post("/api/integrations/apple-health/sync", async (req, res) => {
     });
     res.status(400).json({ error: error.message });
   }
+});
+
+function checkLoginRateLimit(ip) {
+  const now = Date.now();
+  const attempts = loginAttempts.get(ip) || [];
+  const recent = attempts.filter((t) => now - t < 60_000);
+  if (recent.length >= LOGIN_RATE_LIMIT) return false;
+  recent.push(now);
+  loginAttempts.set(ip, recent);
+  return true;
+}
+
+app.post("/api/auth/login", async (req, res) => {
+  const { userId, pin } = req.body || {};
+
+  if (!userId || !pin) {
+    return res.status(400).json({ error: "userId and pin required" });
+  }
+
+  const ip = req.ip || req.connection?.remoteAddress || "unknown";
+  if (!checkLoginRateLimit(ip)) {
+    return res.status(429).json({ error: "Too many attempts. Try again later." });
+  }
+
+  const user = await store.getUserWithPin(userId);
+  if (!user) {
+    return res.status(401).json({ error: "Invalid PIN" });
+  }
+
+  if (user.lockedUntil && new Date(user.lockedUntil) > new Date()) {
+    return res.status(401).json({ error: "Account temporarily locked" });
+  }
+
+  const valid = await verifyPin(pin, user.pinHash, PEPPER);
+  if (!valid) {
+    await store.recordFailedLogin(userId);
+    return res.status(401).json({ error: "Invalid PIN" });
+  }
+
+  await store.clearFailedLogin(userId);
+  const { sessionId } = await sessionStore.createSession(userId);
+
+  res.json({ sessionId, userId: user.id, name: user.name, isAdmin: user.isAdmin });
+});
+
+app.post("/api/auth/logout", async (req, res) => {
+  const sessionId = req.headers["x-session-id"];
+  if (sessionId) {
+    await sessionStore.invalidateSession(sessionId);
+  }
+  res.json({ ok: true });
+});
+
+app.get("/api/auth/session", async (req, res) => {
+  const sessionId = req.headers["x-session-id"];
+  if (!sessionId) {
+    return res.status(401).json({ error: "Not authenticated" });
+  }
+
+  const session = await sessionStore.getSession(sessionId);
+  if (!session) {
+    return res.status(401).json({ error: "Session expired" });
+  }
+
+  const user = await store.getUser(session.userId);
+  if (!user) {
+    return res.status(401).json({ error: "Not authenticated" });
+  }
+
+  res.json({ sessionId, userId: user.id, name: user.name, isAdmin: user.isAdmin });
+});
+
+app.get("/api/users", async (req, res) => {
+  const sessionId = req.headers["x-session-id"];
+  if (!sessionId) return res.status(401).json({ error: "Not authenticated" });
+
+  const session = await sessionStore.getSession(sessionId);
+  if (!session) return res.status(401).json({ error: "Session expired" });
+
+  const user = await store.getUser(session.userId);
+  if (!user || !user.isAdmin) return res.status(403).json({ error: "Admin access required" });
+
+  const users = await store.getUsers();
+  res.json({ users });
+});
+
+app.post("/api/users", async (req, res) => {
+  const sessionId = req.headers["x-session-id"];
+  if (!sessionId) return res.status(401).json({ error: "Not authenticated" });
+
+  const session = await sessionStore.getSession(sessionId);
+  if (!session) return res.status(401).json({ error: "Session expired" });
+
+  const admin = await store.getUser(session.userId);
+  if (!admin || !admin.isAdmin) return res.status(403).json({ error: "Admin access required" });
+
+  const { name, pin } = req.body || {};
+  if (!name || !pin) return res.status(400).json({ error: "name and pin required" });
+
+  try {
+    const pinHash = await hashPin(pin, PEPPER);
+    const user = await store.createUser({ name, pinHash });
+    res.status(201).json({ user });
+  } catch (err) {
+    if (err.message.includes("Maximum")) {
+      return res.status(400).json({ error: err.message });
+    }
+    throw err;
+  }
+});
+
+app.get("/api/users/me", async (req, res) => {
+  const sessionId = req.headers["x-session-id"];
+  if (!sessionId) return res.status(401).json({ error: "Not authenticated" });
+
+  const session = await sessionStore.getSession(sessionId);
+  if (!session) return res.status(401).json({ error: "Session expired" });
+
+  const user = await store.getUser(session.userId);
+  if (!user) return res.status(401).json({ error: "Not authenticated" });
+
+  res.json({ user });
+});
+
+app.patch("/api/users/me", async (req, res) => {
+  const sessionId = req.headers["x-session-id"];
+  if (!sessionId) return res.status(401).json({ error: "Not authenticated" });
+
+  const session = await sessionStore.getSession(sessionId);
+  if (!session) return res.status(401).json({ error: "Session expired" });
+
+  const { name, currentPin, newPin } = req.body || {};
+
+  if (newPin) {
+    if (!currentPin) return res.status(400).json({ error: "currentPin required to change PIN" });
+
+    const user = await store.getUserWithPin(session.userId);
+    const valid = await verifyPin(currentPin, user.pinHash, PEPPER);
+    if (!valid) return res.status(401).json({ error: "Invalid PIN" });
+
+    const newHash = await hashPin(newPin, PEPPER);
+    await store.updateUser(session.userId, { name: name || user.name, pinHash: newHash });
+    await sessionStore.invalidateUserSessions(session.userId);
+  } else if (name) {
+    await store.updateUser(session.userId, { name });
+  } else {
+    return res.status(400).json({ error: "Nothing to update" });
+  }
+
+  const updated = await store.getUser(session.userId);
+  res.json({ user: updated });
+});
+
+app.delete("/api/users/:id", async (req, res) => {
+  const sessionId = req.headers["x-session-id"];
+  if (!sessionId) return res.status(401).json({ error: "Not authenticated" });
+
+  const session = await sessionStore.getSession(sessionId);
+  if (!session) return res.status(401).json({ error: "Session expired" });
+
+  const admin = await store.getUser(session.userId);
+  if (!admin || !admin.isAdmin) return res.status(403).json({ error: "Admin access required" });
+
+  const targetId = req.params.id;
+  if (targetId === session.userId) {
+    return res.status(400).json({ error: "Cannot delete yourself" });
+  }
+
+  await sessionStore.invalidateUserSessions(targetId);
+  await store.deleteUser(targetId);
+  res.json({ ok: true });
+});
+
+app.patch("/api/users/:id", async (req, res) => {
+  const sessionId = req.headers["x-session-id"];
+  if (!sessionId) return res.status(401).json({ error: "Not authenticated" });
+
+  const session = await sessionStore.getSession(sessionId);
+  if (!session) return res.status(401).json({ error: "Session expired" });
+
+  const admin = await store.getUser(session.userId);
+  if (!admin || !admin.isAdmin) return res.status(403).json({ error: "Admin access required" });
+
+  const targetId = req.params.id;
+  const { name, pin } = req.body || {};
+  const updates = {};
+  if (name) updates.name = name;
+  if (pin) updates.pinHash = await hashPin(pin, PEPPER);
+
+  if (Object.keys(updates).length === 0) {
+    return res.status(400).json({ error: "Nothing to update" });
+  }
+
+  const updated = await store.updateUser(targetId, updates);
+  if (pin) await sessionStore.invalidateUserSessions(targetId);
+
+  res.json({ user: updated });
 });
 
 app.use((error, _req, res, _next) => {
