@@ -73,6 +73,35 @@
       </div>
     </div>
 
+    <div id="onboardingScreen" class="screen hidden">
+      <div class="onboarding-container">
+        <div class="onboarding-card">
+          <h1 class="onboarding-title">Welcome to CheerBud</h1>
+          <p class="onboarding-subtitle">Set up your profile to get started</p>
+          
+          <div id="onboardingError" class="login-error hidden"></div>
+          
+          <form id="onboardingForm" class="onboarding-form">
+            <label>
+              Your Name
+              <input type="text" name="name" placeholder="Enter your name" required />
+            </label>
+            <label>
+              Create a PIN (4-6 digits)
+              <input type="password" name="pin" placeholder="4-6 digit PIN" maxlength="6" pattern="\d{4,6}" required />
+            </label>
+            <label>
+              Confirm PIN
+              <input type="password" name="pinConfirm" placeholder="Confirm your PIN" maxlength="6" pattern="\d{4,6}" required />
+            </label>
+            <button type="submit" class="btn-primary" style="width: 100%; margin-top: 8px;">
+              Get Started
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+
     <div class="bg-pattern"></div>
     <main class="container">
       <header class="hero">
