@@ -22,6 +22,15 @@ import {
   getReportFilePath,
   mergeTrendSeries
 } from "./services/reportAnalysisService.js";
+import { generateAndStoreInsights } from "./services/llmService.js";
+import { 
+  detectICloudDrivePath, 
+  getSyncPath, 
+  syncState,
+  readRemoteState,
+  writeRemoteState,
+  saveConflict
+} from "./services/syncService.js";
 
 dotenv.config();
 
@@ -44,6 +53,20 @@ await fs.mkdir(uploadsDir, { recursive: true });
 
 const store = createDataStore({ storageDir: configuredStorageDir });
 
+const SYNC_CONFIG_FILE = path.join(configuredStorageDir, "sync-config.json");
+
+async function getSyncConfig() {
+  try {
+    return JSON.parse(await fs.readFile(SYNC_CONFIG_FILE, "utf8"));
+  } catch {
+    return { enabled: false, provider: "icloud" };
+  }
+}
+
+async function saveSyncConfig(config) {
+  await fs.writeFile(SYNC_CONFIG_FILE, JSON.stringify(config, null, 2), "utf8");
+}
+
 const PEPPER = process.env.CHEERBUD_PEPPER || "dev-pepper-change-in-production-32chars!";
 const sessionStore = createSessionStore();
 const requireSession = createRequireSession(() => sessionStore);
@@ -53,6 +76,34 @@ const LOGIN_RATE_LIMIT = 10;
 
 const app = express();
 const preferredPort = Number(process.env.PORT || 3000);
+
+let syncInterval = null;
+
+function stopSyncScheduler() {
+  if (syncInterval) {
+    clearInterval(syncInterval);
+    syncInterval = null;
+  }
+}
+
+async function startSyncScheduler() {
+  stopSyncScheduler();
+  const config = await getSyncConfig();
+  if (!config.enabled) return;
+
+  const syncDir = await getSyncPath({ syncProvider: config.provider });
+  if (!syncDir) return;
+
+  syncInterval = setInterval(async () => {
+    try {
+      const localState = await store.getState();
+      const localTimestamp = new Date(localState.metadata.lastUpdatedAt).getTime();
+      await syncState({ localState, localTimestamp, syncDir });
+    } catch (err) {
+      console.warn("[sync] Periodic sync failed:", err.message);
+    }
+  }, 5 * 60 * 1000);
+}
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
@@ -641,6 +692,166 @@ app.patch("/api/users/:id", async (req, res) => {
   if (pin) await sessionStore.invalidateUserSessions(targetId);
 
   res.json({ user: updated });
+});
+
+app.get("/api/insights/settings", async (req, res) => {
+  const sessionId = req.headers["x-session-id"];
+  if (!sessionId) return res.status(401).json({ error: "Not authenticated" });
+
+  const session = await sessionStore.getSession(sessionId);
+  if (!session) return res.status(401).json({ error: "Session expired" });
+
+  const settings = await store.getUserAiSettings(session.userId);
+  res.json({ settings });
+});
+
+app.patch("/api/insights/settings", async (req, res) => {
+  const sessionId = req.headers["x-session-id"];
+  if (!sessionId) return res.status(401).json({ error: "Not authenticated" });
+
+  const session = await sessionStore.getSession(sessionId);
+  if (!session) return res.status(401).json({ error: "Session expired" });
+
+  const { enabled, provider, apiKey } = req.body || {};
+
+  const updates = {};
+  if (typeof enabled === "boolean") updates.enabled = enabled;
+  if (provider) updates.provider = provider;
+  if (apiKey) updates.apiKey = apiKey;
+
+  const settings = await store.updateUserAiSettings(session.userId, updates);
+  res.json({ settings });
+});
+
+app.post("/api/insights/generate", async (req, res) => {
+  const sessionId = req.headers["x-session-id"];
+  if (!sessionId) return res.status(401).json({ error: "Not authenticated" });
+
+  const session = await sessionStore.getSession(sessionId);
+  if (!session) return res.status(401).json({ error: "Session expired" });
+
+  const aiSettings = await store.getUserAiSettings(session.userId);
+
+  if (!aiSettings.enabled) {
+    return res.status(403).json({ error: "AI insights are disabled. Enable them in Settings." });
+  }
+
+  const userData = await store.getUserData(session.userId);
+  const apiKey = aiSettings.apiKey || process.env.OPENAI_API_KEY;
+
+  if (!apiKey) {
+    return res.status(400).json({ error: "No OpenAI API key configured. Add OPENAI_API_KEY env var or enter your key in Settings." });
+  }
+
+  try {
+    const result = await generateAndStoreInsights(userData, { apiKey });
+
+    await store.updateUserAiSettings(session.userId, {
+      lastInsight: result.summary,
+      lastInsightAt: result.generatedAt
+    });
+
+    res.json({ insight: result });
+  } catch (err) {
+    res.status(500).json({ error: `Insights generation failed: ${err.message}` });
+  }
+});
+
+app.get("/api/insights/latest", async (req, res) => {
+  const sessionId = req.headers["x-session-id"];
+  if (!sessionId) return res.status(401).json({ error: "Not authenticated" });
+
+  const session = await sessionStore.getSession(sessionId);
+  if (!session) return res.status(401).json({ error: "Session expired" });
+
+  const aiSettings = await store.getUserAiSettings(session.userId);
+
+  res.json({
+    insight: aiSettings.lastInsight || null,
+    generatedAt: aiSettings.lastInsightAt || null,
+    enabled: aiSettings.enabled || false
+  });
+});
+
+app.get("/api/sync/status", async (req, res) => {
+  const sessionId = req.headers["x-session-id"];
+  if (!sessionId) return res.status(401).json({ error: "Not authenticated" });
+
+  const session = await sessionStore.getSession(sessionId);
+  if (!session) return res.status(401).json({ error: "Session expired" });
+
+  const config = await getSyncConfig();
+  const syncDir = await getSyncPath({ syncProvider: config.provider });
+  const remote = syncDir ? await readRemoteState(syncDir) : null;
+
+  res.json({
+    enabled: config.enabled,
+    provider: config.provider,
+    iCloudAvailable: !!detectICloudDrivePath(),
+    lastSyncedAt: remote?.modifiedAt || null
+  });
+});
+
+app.patch("/api/sync/settings", async (req, res) => {
+  const sessionId = req.headers["x-session-id"];
+  if (!sessionId) return res.status(401).json({ error: "Not authenticated" });
+
+  const session = await sessionStore.getSession(sessionId);
+  if (!session) return res.status(401).json({ error: "Session expired" });
+
+  const user = await store.getUser(session.userId);
+  if (!user || !user.isAdmin) return res.status(403).json({ error: "Admin access required" });
+
+  const { enabled, provider } = req.body || {};
+  const config = await getSyncConfig();
+  if (typeof enabled === "boolean") config.enabled = enabled;
+  if (provider) config.provider = provider;
+
+  await saveSyncConfig(config);
+
+  if (config.enabled) {
+    startSyncScheduler();
+  } else {
+    stopSyncScheduler();
+  }
+
+  res.json({ config });
+});
+
+app.post("/api/sync/trigger", async (req, res) => {
+  const sessionId = req.headers["x-session-id"];
+  if (!sessionId) return res.status(401).json({ error: "Not authenticated" });
+
+  const session = await sessionStore.getSession(sessionId);
+  if (!session) return res.status(401).json({ error: "Session expired" });
+
+  const config = await getSyncConfig();
+  if (!config.enabled) {
+    return res.status(400).json({ error: "Sync is not enabled" });
+  }
+
+  const syncDir = await getSyncPath({ syncProvider: config.provider });
+  if (!syncDir) {
+    return res.status(400).json({ error: "iCloud Drive not available on this device" });
+  }
+
+  const localState = await store.getState();
+  const localTimestamp = new Date(localState.metadata.lastUpdatedAt).getTime();
+
+  const result = await syncState({
+    localState,
+    localTimestamp,
+    syncDir
+  });
+
+  if (result.action === "pulled") {
+    await store.saveState(result.state);
+  }
+
+  res.json({
+    action: result.action,
+    timestamp: new Date().toISOString()
+  });
 });
 
 app.use((error, _req, res, _next) => {
