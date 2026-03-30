@@ -52,8 +52,12 @@ const storage = multer.diskStorage({
   destination: (_req, _file, cb) => {
     const userId = _req.headers["x-user-id"] || "default";
     const dest = path.join(uploadsDir, userId);
-    fs.mkdir(dest, { recursive: true }).catch(() => {});
-    cb(null, dest);
+    fs.mkdir(dest, { recursive: true })
+      .then(() => cb(null, dest))
+      .catch((error) => {
+        console.warn(`[upload] Failed to create directory ${dest}:`, error?.message);
+        cb(null, dest);
+      });
   },
   filename: (_req, file, cb) => {
     const extension = path.extname(file.originalname).toLowerCase();
@@ -420,19 +424,28 @@ function listenOnPort({ port, host }) {
 
 async function init() {
   const state = await store.getState();
-  if (Object.keys(state.users).length === 0) {
-    const oldStatePath = path.join(configuredStorageDir, "app-state.json");
-    try {
-      const oldData = JSON.parse(await fs.readFile(oldStatePath, "utf8"));
-      if (oldData && (oldData.reports?.length > 0 || oldData.integrations?.googleFit?.connected || oldData.integrations?.appleHealth?.connected)) {
-        console.log("[init] Migrating v1 data to v2 schema...");
-        await store.migrateFromV1(oldData, "Me", "");
-        console.log("[init] Migration complete. Please set up your profile.");
-      } else {
-        console.log("[init] No users found — v2 schema ready, onboarding needed");
-      }
-    } catch {
+  if (Object.keys(state.users).length > 0) return;
+
+  const oldStatePath = path.join(configuredStorageDir, "app-state.json");
+  try {
+    const oldData = JSON.parse(await fs.readFile(oldStatePath, "utf8"));
+    const hasV1Data = oldData && (
+      oldData.reports?.length > 0 ||
+      oldData.integrations?.googleFit?.connected ||
+      oldData.integrations?.appleHealth?.connected
+    );
+    if (hasV1Data) {
+      console.log("[init] Migrating v1 data to v2 schema...");
+      await store.migrateFromV1(oldData, "Me", "");
+      console.log("[init] Migration complete. Please set up your profile.");
+    } else {
       console.log("[init] No users found — v2 schema ready, onboarding needed");
+    }
+  } catch (error) {
+    if (error?.code === "ENOENT") {
+      console.log("[init] No users found — v2 schema ready, onboarding needed");
+    } else {
+      console.warn("[init] Unexpected error during init:", error?.message);
     }
   }
 }
