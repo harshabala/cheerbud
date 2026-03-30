@@ -191,6 +191,7 @@ function createDataStore({ storageDir = getDefaultStorageDir(), stateFileName = 
       createdAt: now,
       failedAttempts: 0,
       lockedUntil: null,
+      aiSettings: { enabled: false },
     };
     state.users[userId] = user;
     state.userData[userId] = {
@@ -214,6 +215,26 @@ function createDataStore({ storageDir = getDefaultStorageDir(), stateFileName = 
     await saveState(state);
     const { pinHash, ...pub } = user;
     return pub;
+  }
+
+  async function getUserAiSettings(userId) {
+    const state = await getState();
+    const user = state.users[userId];
+    if (!user) return null;
+    return user.aiSettings || { enabled: false };
+  }
+
+  async function updateUserAiSettings(userId, updates) {
+    const state = await getState();
+    if (!state.users[userId]) throw new Error("User not found");
+
+    state.users[userId].aiSettings = {
+      ...(state.users[userId].aiSettings || { enabled: false }),
+      ...updates
+    };
+
+    await saveState(state);
+    return state.users[userId].aiSettings;
   }
 
   async function deleteUser(userId) {
@@ -363,6 +384,8 @@ function createDataStore({ storageDir = getDefaultStorageDir(), stateFileName = 
     getUserWithPin,
     createUser,
     updateUser,
+    getUserAiSettings,
+    updateUserAiSettings,
     deleteUser,
     recordFailedLogin,
     clearFailedLogin,
