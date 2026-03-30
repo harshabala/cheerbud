@@ -12,6 +12,7 @@ import bcrypt from "bcrypt";
 import { createSessionStore } from "./auth/sessionStore.js";
 import { hashPin, verifyPin } from "./auth/pin.js";
 import { createRequireSession, createRequireAdmin } from "./auth/middleware.js";
+import { createRateLimiter } from "./auth/rateLimit.js";
 import { createDataStore } from "./store/dataStore.js";
 import { fetchGoogleFitSummary } from "./services/googleFitService.js";
 import { fetchAppleHealthSummary } from "./services/appleHealthService.js";
@@ -70,6 +71,21 @@ async function saveSyncConfig(config) {
 const PEPPER = process.env.CHEERBUD_PEPPER || "dev-pepper-change-in-production-32chars!";
 const sessionStore = createSessionStore();
 const requireSession = createRequireSession(() => sessionStore);
+
+const rateLimiters = {
+  createUser: createRateLimiter({ windowMs: 60_000, maxHits: 5, keyFn: req => req.ip }),
+  patchUser: createRateLimiter({ windowMs: 60_000, maxHits: 10, keyFn: req => req.ip }),
+  default: createRateLimiter({ windowMs: 60_000, maxHits: 100, keyFn: req => req.headers["x-session-id"] || req.ip }),
+};
+
+function requireRateLimit(limiter) {
+  return (_req, res, next) => {
+    if (!limiter(_req)) {
+      return res.status(429).json({ error: "Too many requests. Try again later." });
+    }
+    next();
+  };
+}
 
 const loginAttempts = new Map();
 const LOGIN_RATE_LIMIT = 10;
@@ -240,12 +256,18 @@ app.use("/api/dashboard", requireSession);
 app.use("/api/reports", requireSession);
 
 app.get("/api/dashboard", async (req, res) => {
+  if (!rateLimiters.default(req)) {
+    return res.status(429).json({ error: "Too many requests. Try again later." });
+  }
   const userId = req.userId;
   const state = await store.getState();
   res.json(buildDashboard(userId, state));
 });
 
 app.get("/api/reports", async (req, res) => {
+  if (!rateLimiters.default(req)) {
+    return res.status(429).json({ error: "Too many requests. Try again later." });
+  }
   const userId = req.userId;
   const state = await store.getState();
   const userData = state.userData[userId];
@@ -299,7 +321,7 @@ app.post("/api/reports/upload", upload.single("report"), async (req, res) => {
   res.status(201).json({ report });
 });
 
-app.delete("/api/reports/:id", async (req, res) => {
+app.delete("/api/reports/:id", requireRateLimit(rateLimiters.default), async (req, res) => {
   const userId = req.userId;
   const reportId = req.params.id;
 
@@ -416,6 +438,9 @@ app.post("/api/integrations/google-fit/sync", async (req, res, next) => {
 });
 
 app.post("/api/integrations/apple-health/sync", async (req, res, next) => {
+  if (!rateLimiters.default(req)) {
+    return res.status(429).json({ error: "Too many requests. Try again later." });
+  }
   await new Promise((resolve) => requireSession(req, res, resolve));
   if (res.headersSent) return;
   const userId = req.userId;
@@ -567,7 +592,7 @@ app.get("/api/auth/session", async (req, res) => {
   res.json({ sessionId, userId: user.id, name: user.name, isAdmin: user.isAdmin });
 });
 
-app.get("/api/users", async (req, res) => {
+app.get("/api/users", requireRateLimit(rateLimiters.default), async (req, res) => {
   const sessionId = req.headers["x-session-id"];
   if (!sessionId) return res.status(401).json({ error: "Not authenticated" });
 
@@ -581,7 +606,7 @@ app.get("/api/users", async (req, res) => {
   res.json({ users });
 });
 
-app.post("/api/users", async (req, res) => {
+app.post("/api/users", requireRateLimit(rateLimiters.createUser), async (req, res) => {
   const sessionId = req.headers["x-session-id"];
   if (!sessionId) return res.status(401).json({ error: "Not authenticated" });
 
@@ -648,7 +673,7 @@ app.patch("/api/users/me", async (req, res) => {
   res.json({ user: updated });
 });
 
-app.delete("/api/users/:id", async (req, res) => {
+app.delete("/api/users/:id", requireRateLimit(rateLimiters.patchUser), async (req, res) => {
   const sessionId = req.headers["x-session-id"];
   if (!sessionId) return res.status(401).json({ error: "Not authenticated" });
 
@@ -668,7 +693,7 @@ app.delete("/api/users/:id", async (req, res) => {
   res.json({ ok: true });
 });
 
-app.patch("/api/users/:id", async (req, res) => {
+app.patch("/api/users/:id", requireRateLimit(rateLimiters.patchUser), async (req, res) => {
   const sessionId = req.headers["x-session-id"];
   if (!sessionId) return res.status(401).json({ error: "Not authenticated" });
 
@@ -694,7 +719,7 @@ app.patch("/api/users/:id", async (req, res) => {
   res.json({ user: updated });
 });
 
-app.get("/api/insights/settings", async (req, res) => {
+app.get("/api/insights/settings", requireRateLimit(rateLimiters.default), async (req, res) => {
   const sessionId = req.headers["x-session-id"];
   if (!sessionId) return res.status(401).json({ error: "Not authenticated" });
 
@@ -818,7 +843,7 @@ app.patch("/api/sync/settings", async (req, res) => {
   res.json({ config });
 });
 
-app.post("/api/sync/trigger", async (req, res) => {
+app.post("/api/sync/trigger", requireRateLimit(rateLimiters.default), async (req, res) => {
   const sessionId = req.headers["x-session-id"];
   if (!sessionId) return res.status(401).json({ error: "Not authenticated" });
 
