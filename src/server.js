@@ -8,7 +8,7 @@ import dotenv from "dotenv";
 import express from "express";
 import multer from "multer";
 
-import { getState, addReport, updateIntegration } from "./store/dataStore.js";
+import { createDataStore } from "./store/dataStore.js";
 import { fetchGoogleFitSummary } from "./services/googleFitService.js";
 import { fetchAppleHealthSummary } from "./services/appleHealthService.js";
 import {
@@ -38,6 +38,8 @@ const uploadsDir = process.env.CHEERBUD_UPLOADS_DIR
 
 await fs.mkdir(uploadsDir, { recursive: true });
 
+const store = createDataStore({ storageDir: configuredStorageDir });
+
 const app = express();
 const preferredPort = Number(process.env.PORT || 3000);
 
@@ -47,7 +49,12 @@ app.use("/uploads", express.static(uploadsDir));
 app.use(express.static(publicDir));
 
 const storage = multer.diskStorage({
-  destination: (_req, _file, cb) => cb(null, uploadsDir),
+  destination: (_req, _file, cb) => {
+    const userId = _req.headers["x-user-id"] || "default";
+    const dest = path.join(uploadsDir, userId);
+    fs.mkdir(dest, { recursive: true }).catch(() => {});
+    cb(null, dest);
+  },
   filename: (_req, file, cb) => {
     const extension = path.extname(file.originalname).toLowerCase();
     const safeName = crypto.randomUUID();
@@ -109,10 +116,14 @@ function sanitizeIntegrationForClient(name, integration = {}) {
   return integration;
 }
 
-function buildDashboard(state) {
-  const googleData = state.integrations.googleFit?.data || {};
-  const appleData = state.integrations.appleHealth?.data || {};
-  const reportInsights = buildReportInsights(state.reports);
+function buildDashboard(userId, state) {
+  const userData = state.userData[userId] || {
+    reports: [],
+    integrations: { googleFit: {}, appleHealth: {} }
+  };
+  const googleData = userData.integrations.googleFit?.data || {};
+  const appleData = userData.integrations.appleHealth?.data || {};
+  const reportInsights = buildReportInsights(userData.reports);
 
   const steps7d =
     Number(googleData.totals?.steps7d || 0) +
@@ -134,7 +145,7 @@ function buildDashboard(state) {
 
   return {
     summary: {
-      reportsUploaded: state.reports.length,
+      reportsUploaded: userData.reports.length,
       parsedReports: reportInsights.parsedReports,
       steps7d,
       calories7d,
@@ -143,14 +154,14 @@ function buildDashboard(state) {
       latestGlucoseMgDl: reportInsights.latest?.glucoseMgDl || null,
       latestWeightKg: reportInsights.latest?.weightKg || null,
       latestBloodPressure: reportInsights.latest?.bloodPressure || null,
-      lastReportUploadedAt: state.reports[0]?.uploadedAt || null
+      lastReportUploadedAt: userData.reports[0]?.uploadedAt || null
     },
     trend,
     integrations: {
-      googleFit: sanitizeIntegrationForClient("googleFit", state.integrations.googleFit),
-      appleHealth: sanitizeIntegrationForClient("appleHealth", state.integrations.appleHealth)
+      googleFit: sanitizeIntegrationForClient("googleFit", userData.integrations.googleFit),
+      appleHealth: sanitizeIntegrationForClient("appleHealth", userData.integrations.appleHealth)
     },
-    reports: state.reports.slice(0, 12),
+    reports: userData.reports.slice(0, 12),
     insights: reportInsights
   };
 }
@@ -159,17 +170,25 @@ app.get("/api/health", (_req, res) => {
   res.json({ status: "ok", timestamp: new Date().toISOString() });
 });
 
-app.get("/api/dashboard", async (_req, res) => {
-  const state = await getState();
-  res.json(buildDashboard(state));
+app.get("/api/dashboard", async (req, res) => {
+  const userId = req.headers["x-user-id"];
+  if (!userId) return res.status(401).json({ error: "Not authenticated" });
+  const state = await store.getState();
+  res.json(buildDashboard(userId, state));
 });
 
-app.get("/api/reports", async (_req, res) => {
-  const state = await getState();
-  res.json({ reports: state.reports });
+app.get("/api/reports", async (req, res) => {
+  const userId = req.headers["x-user-id"];
+  if (!userId) return res.status(401).json({ error: "Not authenticated" });
+  const state = await store.getState();
+  const userData = state.userData[userId];
+  res.json({ reports: userData ? userData.reports : [] });
 });
 
 app.post("/api/reports/upload", upload.single("report"), async (req, res) => {
+  const userId = req.headers["x-user-id"];
+  if (!userId) return res.status(401).json({ error: "Not authenticated" });
+
   if (!req.file) {
     res.status(400).json({ error: "No report file uploaded." });
     return;
@@ -210,13 +229,17 @@ app.post("/api/reports/upload", upload.single("report"), async (req, res) => {
     analysis
   };
 
-  await addReport(report);
+  await store.addReport(userId, report);
   res.status(201).json({ report });
 });
 
 app.post("/api/integrations/google-fit/sync", async (req, res) => {
-  const state = await getState();
-  const existing = state.integrations.googleFit || {};
+  const userId = req.headers["x-user-id"];
+  if (!userId) return res.status(401).json({ error: "Not authenticated" });
+
+  const state = await store.getState();
+  const userData = state.userData[userId] || { reports: [], integrations: { googleFit: {}, appleHealth: {} } };
+  const existing = userData.integrations.googleFit || {};
   const settings = existing.settings || {};
   const incomingAccessToken = typeof req.body?.accessToken === "string" ? req.body.accessToken.trim() : "";
   const accessToken = incomingAccessToken || settings.accessToken || process.env.GOOGLE_FIT_ACCESS_TOKEN || "";
@@ -225,10 +248,10 @@ app.post("/api/integrations/google-fit/sync", async (req, res) => {
     if (!accessToken) {
       const fallback = buildLocalIntegrationFallback({
         provider: "googleFit",
-        reports: state.reports
+        reports: userData.reports
       });
 
-      const integrationState = await updateIntegration("googleFit", {
+      const integrationState = await store.updateIntegration(userId, "googleFit", {
         connected: fallback.totals.steps7d > 0 || fallback.totals.calories7d > 0,
         lastSync: new Date().toISOString(),
         syncMode: "report-analysis",
@@ -244,7 +267,7 @@ app.post("/api/integrations/google-fit/sync", async (req, res) => {
 
     const data = await fetchGoogleFitSummary({ accessToken });
 
-    const integrationState = await updateIntegration("googleFit", {
+    const integrationState = await store.updateIntegration(userId, "googleFit", {
       connected: true,
       lastSync: new Date().toISOString(),
       syncMode: "google-fit-api",
@@ -259,11 +282,11 @@ app.post("/api/integrations/google-fit/sync", async (req, res) => {
   } catch (error) {
     const fallback = buildLocalIntegrationFallback({
       provider: "googleFit",
-      reports: state.reports
+      reports: userData.reports
     });
 
     if (fallback.totals.steps7d > 0 || fallback.totals.calories7d > 0) {
-      const integrationState = await updateIntegration("googleFit", {
+      const integrationState = await store.updateIntegration(userId, "googleFit", {
         connected: true,
         lastSync: new Date().toISOString(),
         syncMode: "report-analysis",
@@ -278,7 +301,7 @@ app.post("/api/integrations/google-fit/sync", async (req, res) => {
       return;
     }
 
-    await updateIntegration("googleFit", {
+    await store.updateIntegration(userId, "googleFit", {
       connected: false,
       lastError: error.message
     });
@@ -287,8 +310,12 @@ app.post("/api/integrations/google-fit/sync", async (req, res) => {
 });
 
 app.post("/api/integrations/apple-health/sync", async (req, res) => {
-  const state = await getState();
-  const existing = state.integrations.appleHealth || {};
+  const userId = req.headers["x-user-id"];
+  if (!userId) return res.status(401).json({ error: "Not authenticated" });
+
+  const state = await store.getState();
+  const userData = state.userData[userId] || { reports: [], integrations: { googleFit: {}, appleHealth: {} } };
+  const existing = userData.integrations.appleHealth || {};
   const settings = existing.settings || {};
 
   const incomingBridgeUrl = typeof req.body?.bridgeUrl === "string" ? req.body.bridgeUrl.trim() : "";
@@ -301,10 +328,10 @@ app.post("/api/integrations/apple-health/sync", async (req, res) => {
     if (!bridgeUrl) {
       const fallback = buildLocalIntegrationFallback({
         provider: "appleHealth",
-        reports: state.reports
+        reports: userData.reports
       });
 
-      const integrationState = await updateIntegration("appleHealth", {
+      const integrationState = await store.updateIntegration(userId, "appleHealth", {
         connected: fallback.totals.steps7d > 0 || fallback.totals.sleepAvgHours > 0,
         lastSync: new Date().toISOString(),
         syncMode: "report-analysis",
@@ -320,7 +347,7 @@ app.post("/api/integrations/apple-health/sync", async (req, res) => {
 
     const data = await fetchAppleHealthSummary({ bridgeUrl, apiKey });
 
-    const integrationState = await updateIntegration("appleHealth", {
+    const integrationState = await store.updateIntegration(userId, "appleHealth", {
       connected: true,
       lastSync: new Date().toISOString(),
       syncMode: "apple-health-bridge",
@@ -336,11 +363,11 @@ app.post("/api/integrations/apple-health/sync", async (req, res) => {
   } catch (error) {
     const fallback = buildLocalIntegrationFallback({
       provider: "appleHealth",
-      reports: state.reports
+      reports: userData.reports
     });
 
     if (fallback.totals.steps7d > 0 || fallback.totals.sleepAvgHours > 0) {
-      const integrationState = await updateIntegration("appleHealth", {
+      const integrationState = await store.updateIntegration(userId, "appleHealth", {
         connected: true,
         lastSync: new Date().toISOString(),
         syncMode: "report-analysis",
@@ -355,7 +382,7 @@ app.post("/api/integrations/apple-health/sync", async (req, res) => {
       return;
     }
 
-    await updateIntegration("appleHealth", {
+    await store.updateIntegration(userId, "appleHealth", {
       connected: false,
       lastError: error.message
     });
@@ -391,6 +418,13 @@ function listenOnPort({ port, host }) {
   });
 }
 
+async function init() {
+  const state = await store.getState();
+  if (Object.keys(state.users).length === 0) {
+    console.log("[init] No users found — v2 schema ready, onboarding needed");
+  }
+}
+
 export async function startServer({ port = preferredPort, maxFallbacks = 20, host } = {}) {
   let currentPort = Number.isFinite(Number(port)) ? Number(port) : 3000;
   let attempts = 0;
@@ -418,7 +452,7 @@ export { app };
 const isDirectRun = process.argv[1] && path.resolve(process.argv[1]) === __filename;
 
 if (isDirectRun) {
-  startServer({ port: preferredPort }).catch((error) => {
+  init().then(() => startServer({ port: preferredPort })).catch((error) => {
     console.error(`Failed to start server: ${error.message}`);
     process.exit(1);
   });
