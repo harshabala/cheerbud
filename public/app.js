@@ -33,6 +33,11 @@ function clearSession() {
   localStorage.removeItem('isAdmin');
 }
 
+function hideLoginScreen() {
+  const loginScreen = document.getElementById('loginScreen');
+  if (loginScreen) loginScreen.classList.add('hidden');
+}
+
 async function api(url, options = {}) {
   const headers = { ...options.headers };
   if (auth.sessionId) headers['x-session-id'] = auth.sessionId;
@@ -211,6 +216,7 @@ function hydrateSyncForms(integrations = {}) {
 }
 
 async function showDashboard() {
+  renderHeader(auth.name, auth.isAdmin);
   const data = await api("/api/dashboard");
   renderCards(data.summary);
   renderTrend(data.trend);
@@ -223,10 +229,13 @@ const refreshBtn = document.getElementById("refreshDashboard");
 if (refreshBtn) {
   refreshBtn.addEventListener("click", async () => {
     try {
+      setLoading(refreshBtn, true);
       await showDashboard();
       showToast("Dashboard refreshed");
     } catch (error) {
       showToast(error.message, "error");
+    } finally {
+      setLoading(refreshBtn, false);
     }
   });
 }
@@ -319,20 +328,68 @@ if (appleHealthForm) {
 }
 
 window.showDashboard = showDashboard;
+window.showToast = showToast;
 
 async function initApp() {
-  if (auth.sessionId) {
-    try {
-      const data = await api('/api/auth/session');
+  const [loginModule, onboardingModule, headerModule] = await Promise.all([
+    import('./src/login.js').catch(() => ({})),
+    import('./src/onboarding.js').catch(() => ({})),
+    import('./src/header.js').catch(() => ({}))
+  ]);
+
+  if (loginModule) {
+    window.showLoginScreen = loginModule.showLoginScreen;
+    loginModule.initLoginEvents();
+    loginModule.onLoginSuccess = (data) => {
       setSession(data.sessionId, data.userId, data.name, data.isAdmin);
+      hideLoginScreen();
       showDashboard();
-      return;
+    };
+  }
+
+  if (onboardingModule) {
+    window.showOnboarding = onboardingModule.showOnboarding;
+    onboardingModule.initOnboardingEvents();
+  }
+
+  if (headerModule) {
+    window.renderHeader = headerModule.renderHeader;
+    headerModule.initHeaderEvents();
+  }
+
+  try {
+    const res = await fetch('/api/users');
+    if (res.ok) {
+      const data = await res.json();
+      if (!data.users || data.users.length === 0) {
+        if (typeof window.showOnboarding === 'function') {
+          window.showOnboarding();
+        }
+        return;
+      }
+    }
+  } catch {}
+
+  const sessionId = localStorage.getItem('sessionId');
+  if (sessionId) {
+    try {
+      const res = await fetch('/api/auth/session', {
+        headers: { 'x-session-id': sessionId }
+      });
+      if (res.ok) {
+        const data = await res.json();
+        auth.sessionId = data.sessionId;
+        auth.userId = data.userId;
+        auth.name = data.name;
+        auth.isAdmin = data.isAdmin;
+        window.showDashboard();
+        return;
+      }
     } catch {}
   }
+
   if (typeof window.showLoginScreen === 'function') {
     window.showLoginScreen();
-  } else {
-    showDashboard();
   }
 }
 
