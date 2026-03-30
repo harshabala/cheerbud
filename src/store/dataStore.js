@@ -1,100 +1,357 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import os from "node:os";
+import { fileURLToPath } from "node:url";
+import crypto from "node:crypto";
+import { createLockfile } from "./lockfile.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const fallbackDesktopStorageDir = __dirname.includes(".asar")
-  ? path.join(os.homedir(), "Library", "Application Support", "CheerBud Health", "storage")
-  : null;
-const configuredStorageDir = process.env.CHEERBUD_STORAGE_DIR
-  ? path.resolve(process.env.CHEERBUD_STORAGE_DIR)
-  : fallbackDesktopStorageDir
-    ? fallbackDesktopStorageDir
-  : null;
 
-const stateFilePath = process.env.CHEERBUD_STATE_FILE
-  ? path.resolve(process.env.CHEERBUD_STATE_FILE)
-  : configuredStorageDir
-    ? path.join(configuredStorageDir, "app-state.json")
-    : path.resolve(__dirname, "../../data/app-state.json");
-
-const defaultState = {
-  reports: [],
-  integrations: {
-    googleFit: { connected: false, lastSync: null, data: {}, settings: {} },
-    appleHealth: { connected: false, lastSync: null, data: {}, settings: {} }
+function getDefaultStorageDir() {
+  if (process.env.CHEERBUD_STORAGE_DIR) {
+    return path.resolve(process.env.CHEERBUD_STORAGE_DIR);
   }
-};
+  const isAsar = __dirname.includes(".asar");
+  if (isAsar) {
+    return path.join(os.homedir(), "Library", "Application Support", "CheerBud Health", "storage");
+  }
+  return path.resolve(__dirname, "../../storage");
+}
 
-function normalizeState(state = {}) {
-  const safe = state && typeof state === "object" ? state : {};
-  const integrations = safe.integrations && typeof safe.integrations === "object" ? safe.integrations : {};
+function createDataStore({ storageDir = getDefaultStorageDir(), stateFileName = "app-state.json" } = {}) {
+  const statePath = path.join(storageDir, stateFileName);
+  const lockPath = path.join(storageDir, `${stateFileName}.lock`);
+  const backupDir = path.join(storageDir, "backups");
+  const uploadsDir = path.join(storageDir, "uploads");
+  const lock = createLockfile(lockPath);
+  const MAX_BACKUPS = 5;
 
-  return {
-    reports: Array.isArray(safe.reports) ? safe.reports : [],
-    integrations: {
-      googleFit: {
-        ...defaultState.integrations.googleFit,
-        ...(integrations.googleFit || {}),
-        settings: {
-          ...(defaultState.integrations.googleFit.settings || {}),
-          ...((integrations.googleFit && integrations.googleFit.settings) || {})
-        }
-      },
-      appleHealth: {
-        ...defaultState.integrations.appleHealth,
-        ...(integrations.appleHealth || {}),
-        settings: {
-          ...(defaultState.integrations.appleHealth.settings || {}),
-          ...((integrations.appleHealth && integrations.appleHealth.settings) || {})
+  async function ensureDir(dir) {
+    await fs.mkdir(dir, { recursive: true });
+  }
+
+  async function getBackupFiles() {
+    await ensureDir(backupDir);
+    const entries = await fs.readdir(backupDir);
+    const backups = entries
+      .filter((e) => e.startsWith(stateFileName) && e.endsWith(".json"))
+      .map((e) => ({
+        name: e,
+        path: path.join(backupDir, e),
+        time: fs.stat(path.join(backupDir, e)).then((s) => s.mtimeMs).catch(() => 0),
+      }));
+    for (const b of backups) {
+      b.time = await b.time;
+    }
+    return backups.sort((a, b) => b.time - a.time);
+  }
+
+  async function createBackup(state) {
+    const timestamp = Date.now();
+    const backupPath = path.join(backupDir, `${stateFileName}.${timestamp}.json`);
+    await ensureDir(backupDir);
+    await fs.writeFile(backupPath, JSON.stringify(state, null, 2), "utf8");
+    const backups = await getBackupFiles();
+    const toDelete = backups.slice(MAX_BACKUPS);
+    for (const b of toDelete) {
+      await fs.unlink(b.path).catch(() => {});
+    }
+  }
+
+  function validateState(state) {
+    if (!state || typeof state !== "object") return false;
+    if (state.version !== 2) return false;
+    if (!state.metadata || typeof state.metadata !== "object") return false;
+    if (!state.users || typeof state.users !== "object" || Array.isArray(state.users)) return false;
+    if (!state.userData || typeof state.userData !== "object" || Array.isArray(state.userData)) return false;
+    return true;
+  }
+
+  async function readStateFile(filePath) {
+    const raw = await fs.readFile(filePath, "utf8");
+    return JSON.parse(raw);
+  }
+
+  async function getState() {
+    await ensureDir(storageDir);
+    let mainValid = false;
+    let state = null;
+
+    try {
+      state = await readStateFile(statePath);
+      if (validateState(state)) {
+        mainValid = true;
+      }
+    } catch {
+      mainValid = false;
+    }
+
+    if (!mainValid) {
+      const backups = await getBackupFiles();
+      let restored = false;
+      for (const backup of backups) {
+        try {
+          const backupState = await readStateFile(backup.path);
+          if (validateState(backupState)) {
+            await fs.writeFile(statePath, JSON.stringify(backupState, null, 2), "utf8");
+            restored = true;
+            break;
+          }
+        } catch {
         }
       }
+      if (!restored) {
+        state = {
+          version: 2,
+          metadata: {
+            createdAt: new Date().toISOString(),
+            lastUpdatedAt: new Date().toISOString(),
+            deviceId: crypto.randomUUID(),
+          },
+          users: {},
+          userData: {},
+        };
+        await fs.writeFile(statePath, JSON.stringify(state, null, 2), "utf8");
+      } else {
+        state = await readStateFile(statePath);
+      }
     }
-  };
-}
 
-async function ensureStateFile() {
-  await fs.mkdir(path.dirname(stateFilePath), { recursive: true });
-
-  try {
-    await fs.access(stateFilePath);
-  } catch {
-    await fs.writeFile(stateFilePath, JSON.stringify(defaultState, null, 2), "utf8");
+    return state;
   }
-}
 
-export async function getState() {
-  await ensureStateFile();
-  const raw = await fs.readFile(stateFilePath, "utf8");
-  return normalizeState(JSON.parse(raw));
-}
-
-export async function saveState(state) {
-  const normalized = normalizeState(state);
-  await fs.writeFile(stateFilePath, JSON.stringify(normalized, null, 2), "utf8");
-}
-
-export async function addReport(report) {
-  const state = await getState();
-  state.reports.unshift(report);
-  await saveState(state);
-  return report;
-}
-
-export async function updateIntegration(name, payload) {
-  const state = await getState();
-  const current = state.integrations[name] || {};
-
-  state.integrations[name] = {
-    ...current,
-    ...payload,
-    settings: {
-      ...(current.settings || {}),
-      ...((payload && payload.settings) || {})
+  async function saveState(state) {
+    const release = await lock.acquire();
+    try {
+      await createBackup(state);
+      const tmpPath = `${statePath}.tmp`;
+      await fs.writeFile(tmpPath, JSON.stringify(state, null, 2), "utf8");
+      const fd = await fs.open(tmpPath, "r+");
+      await fd.sync();
+      await fd.close();
+      await fs.rename(tmpPath, statePath);
+      state.metadata.lastUpdatedAt = new Date().toISOString();
+    } finally {
+      await release();
     }
+  }
+
+  async function getUsers() {
+    const state = await getState();
+    return Object.values(state.users).map(({ pinHash, ...pub }) => pub);
+  }
+
+  async function getUser(userId) {
+    const state = await getState();
+    const user = state.users[userId];
+    if (!user) return null;
+    const { pinHash, ...pub } = user;
+    return pub;
+  }
+
+  async function getUserWithPin(userId) {
+    const state = await getState();
+    return state.users[userId] || null;
+  }
+
+  async function createUser({ name, pinHash }) {
+    const state = await getState();
+    const userCount = Object.keys(state.users).length;
+    if (userCount >= 6) {
+      throw new Error("Maximum of 6 users");
+    }
+    const isAdmin = userCount === 0;
+    const userId = crypto.randomUUID();
+    const now = new Date().toISOString();
+    const user = {
+      id: userId,
+      name,
+      pinHash,
+      isAdmin,
+      createdAt: now,
+      failedAttempts: 0,
+      lockedUntil: null,
+    };
+    state.users[userId] = user;
+    state.userData[userId] = {
+      reports: [],
+      integrations: {
+        googleFit: { connected: false, lastSync: null, data: {}, settings: {} },
+        appleHealth: { connected: false, lastSync: null, data: {}, settings: {} },
+      },
+    };
+    await saveState(state);
+    const { pinHash: _, ...pub } = user;
+    return pub;
+  }
+
+  async function updateUser(userId, updates) {
+    const state = await getState();
+    const user = state.users[userId];
+    if (!user) throw new Error("User not found");
+    if (updates.name !== undefined) user.name = updates.name;
+    if (updates.pinHash !== undefined) user.pinHash = updates.pinHash;
+    await saveState(state);
+    const { pinHash, ...pub } = user;
+    return pub;
+  }
+
+  async function deleteUser(userId) {
+    const state = await getState();
+    if (!state.users[userId]) return;
+    delete state.users[userId];
+    delete state.userData[userId];
+    await saveState(state);
+    const userUploadsDir = path.join(uploadsDir, userId);
+    await fs.rm(userUploadsDir, { recursive: true, force: true }).catch(() => {});
+  }
+
+  async function recordFailedLogin(userId) {
+    const state = await getState();
+    const user = state.users[userId];
+    if (!user) return;
+    user.failedAttempts = (user.failedAttempts || 0) + 1;
+    if (user.failedAttempts >= 5) {
+      user.lockedUntil = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+    }
+    await saveState(state);
+  }
+
+  async function clearFailedLogin(userId) {
+    const state = await getState();
+    const user = state.users[userId];
+    if (!user) return;
+    user.failedAttempts = 0;
+    user.lockedUntil = null;
+    await saveState(state);
+  }
+
+  async function getUserData(userId) {
+    const state = await getState();
+    return state.userData[userId] || null;
+  }
+
+  async function addReport(userId, report) {
+    const state = await getState();
+    if (!state.userData[userId]) {
+      state.userData[userId] = {
+        reports: [],
+        integrations: {
+          googleFit: { connected: false, lastSync: null, data: {}, settings: {} },
+          appleHealth: { connected: false, lastSync: null, data: {}, settings: {} },
+        },
+      };
+    }
+    state.userData[userId].reports.unshift(report);
+    await saveState(state);
+    return report;
+  }
+
+  async function deleteReport(userId, reportId) {
+    const state = await getState();
+    if (!state.userData[userId]) return;
+    state.userData[userId].reports = state.userData[userId].reports.filter((r) => r.id !== reportId);
+    await saveState(state);
+  }
+
+  async function updateReport(userId, reportId, updates) {
+    const state = await getState();
+    if (!state.userData[userId]) return null;
+    const report = state.userData[userId].reports.find((r) => r.id === reportId);
+    if (!report) return null;
+    Object.assign(report, updates);
+    await saveState(state);
+    return report;
+  }
+
+  async function updateIntegration(userId, name, payload) {
+    const state = await getState();
+    if (!state.userData[userId]) {
+      state.userData[userId] = {
+        reports: [],
+        integrations: {
+          googleFit: { connected: false, lastSync: null, data: {}, settings: {} },
+          appleHealth: { connected: false, lastSync: null, data: {}, settings: {} },
+        },
+      };
+    }
+    if (!state.userData[userId].integrations[name]) {
+      state.userData[userId].integrations[name] = { connected: false, lastSync: null, data: {}, settings: {} };
+    }
+    const current = state.userData[userId].integrations[name];
+    state.userData[userId].integrations[name] = {
+      ...current,
+      ...payload,
+      settings: { ...(current.settings || {}), ...((payload && payload.settings) || {}) },
+    };
+    await saveState(state);
+    return state.userData[userId].integrations[name];
+  }
+
+  async function migrateFromV1(v1State, defaultUserName, defaultPinHash) {
+    const state = await getState();
+    if (Object.keys(state.users).length > 0) {
+      const existingUser = Object.values(state.users)[0];
+      if (state.userData[existingUser.id]?.reports?.length > 0) {
+        return existingUser;
+      }
+    }
+    const userId = crypto.randomUUID();
+    const now = new Date().toISOString();
+    const user = {
+      id: userId,
+      name: defaultUserName,
+      pinHash: defaultPinHash,
+      isAdmin: true,
+      createdAt: now,
+      failedAttempts: 0,
+      lockedUntil: null,
+    };
+    state.users[userId] = user;
+    const v1Reports = v1State.reports || [];
+    const v1GoogleFit = v1State.integrations?.googleFit || {};
+    const v1AppleHealth = v1State.integrations?.appleHealth || {};
+    state.userData[userId] = {
+      reports: v1Reports,
+      integrations: {
+        googleFit: {
+          connected: v1GoogleFit.connected || false,
+          lastSync: v1GoogleFit.lastSync || null,
+          data: v1GoogleFit.data || {},
+          settings: v1GoogleFit.settings || {},
+        },
+        appleHealth: {
+          connected: v1AppleHealth.connected || false,
+          lastSync: v1AppleHealth.lastSync || null,
+          data: v1AppleHealth.data || {},
+          settings: v1AppleHealth.settings || {},
+        },
+      },
+    };
+    await saveState(state);
+    const { pinHash, ...pub } = user;
+    return pub;
+  }
+
+  return {
+    getState,
+    saveState,
+    getUsers,
+    getUser,
+    getUserWithPin,
+    createUser,
+    updateUser,
+    deleteUser,
+    recordFailedLogin,
+    clearFailedLogin,
+    getUserData,
+    addReport,
+    deleteReport,
+    updateReport,
+    updateIntegration,
+    migrateFromV1,
   };
-  await saveState(state);
-  return state.integrations[name];
 }
+
+export { createDataStore };
