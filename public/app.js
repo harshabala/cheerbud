@@ -241,18 +241,9 @@ if (uploadForm) {
 
     try {
       setLoading(submitBtn, true);
-      const headers = {};
-      if (auth.sessionId) headers['x-session-id'] = auth.sessionId;
-      const payload = await fetch("/api/reports/upload", {
+      const payload = await api("/api/reports/upload", {
         method: "POST",
-        body: formData,
-        headers
-      }).then(async (response) => {
-        const body = await response.json();
-        if (!response.ok) {
-          throw new Error(body.error || "Upload failed");
-        }
-        return body;
+        body: formData
       });
 
       formEl.reset();
