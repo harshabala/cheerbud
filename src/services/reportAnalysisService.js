@@ -1,5 +1,6 @@
 import path from "node:path";
 import { promises as fs } from "node:fs";
+import { LiteParse } from "@llamaindex/liteparse";
 
 function toNumber(value) {
   if (value === null || value === undefined) return null;
@@ -120,6 +121,66 @@ function extractMetricsFromText(text, fallbackDate) {
   };
 }
 
+function extractMetricsFromLiteParseText(text, result) {
+  const date = detectDate(text, new Date().toISOString());
+
+  const metrics = {
+    steps: pickMetricByPatterns(text, [
+      /(?:steps?|step\s*count)\D{0,12}(\d[\d,]{1,10})/i,
+      /(\d[\d,]{1,10})\s*(?:steps?|step\s*count)\b/i
+    ], { min: 1, max: 500000, round: true }),
+    calories: pickMetricByPatterns(text, [
+      /(?:active\s*calories|calories|kcal|energy)\D{0,14}(\d[\d,.]{1,10})/i,
+      /(\d[\d,.]{1,10})\s*(?:kcal|calories?)\b/i
+    ], { min: 1, max: 15000, round: true }),
+    sleepHours: pickMetricByPatterns(text, [
+      /(?:sleep|slept|sleep\s*duration)\D{0,12}(\d(?:\d|\.\d){0,4})\s*(?:h|hr|hrs|hour|hours)\b/i,
+      /(\d(?:\d|\.\d){0,4})\s*(?:h|hr|hrs|hour|hours)\s*(?:of\s*)?sleep\b/i
+    ], { min: 0.5, max: 24, round: false }),
+    heartRateBpm: pickMetricByPatterns(text, [
+      /(?:heart\s*rate|pulse|hr)\D{0,12}(\d{2,3})\s*(?:bpm)?\b/i,
+      /(\d{2,3})\s*bpm\b/i
+    ], { min: 30, max: 230, round: true }),
+    glucoseMgDl: pickMetricByPatterns(text, [
+      /(?:glucose|blood\s*sugar)\D{0,14}(\d[\d,.]{1,8})\s*(?:mg\/?dL|mg\/dl)?\b/i
+    ], { min: 20, max: 600, round: true }),
+    weightKg: pickMetricByPatterns(text, [
+      /(?:weight)\D{0,12}(\d[\d,.]{1,8})\s*(?:kg|kgs?)\b/i,
+      /(\d[\d,.]{1,8})\s*(?:kg|kgs?)\b/i
+    ], { min: 20, max: 350, round: false })
+  };
+
+  const bloodPressure = detectBloodPressure(text);
+  if (bloodPressure) {
+    metrics.bloodPressure = bloodPressure;
+  }
+
+  const presentMetrics = Object.fromEntries(
+    Object.entries(metrics).filter(([, value]) => value !== null && value !== undefined)
+  );
+
+  return {
+    date,
+    metrics: presentMetrics,
+    trendPoint: buildTrendPoint(date, presentMetrics)
+  };
+}
+
+async function tryLiteParse(filePath, mimeType) {
+  if (mimeType !== "application/pdf") return null;
+  if (process.env.LITE_PARSE_ENABLED !== "true") return null;
+
+  try {
+    const parser = new LiteParse({ ocrEnabled: true });
+    const result = await parser.parse(filePath);
+    const text = result.text || "";
+    return extractMetricsFromLiteParseText(text, result);
+  } catch (err) {
+    console.warn("[liteparse] Failed:", err.message);
+    return null;
+  }
+}
+
 async function extractTextFromPdf(filePath) {
   const moduleRef = await import("pdf-parse");
   const pdfParse = moduleRef.default || moduleRef;
@@ -160,6 +221,16 @@ export async function analyzeReportFile({ filePath, mimeType, notes, originalNam
     textPreview: "",
     parserVersion: "2.0"
   };
+
+  const liteParseMetrics = await tryLiteParse(filePath, mimeType);
+  if (liteParseMetrics) {
+    analysis.date = liteParseMetrics.date;
+    analysis.metrics = liteParseMetrics.metrics;
+    analysis.trendPoint = liteParseMetrics.trendPoint;
+    analysis.metricCount = Object.keys(liteParseMetrics.metrics).length;
+    analysis.source = "liteparse";
+    return analysis;
+  }
 
   const chunks = [];
   chunks.push(parseFallbackText({ notes, originalName }));
