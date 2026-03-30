@@ -1,5 +1,6 @@
-const DEFAULT_MODEL = "gpt-4o-mini";
+const DEFAULT_OPENAI_MODEL = "gpt-4o-mini";
 const OPENAI_API_URL = "https://api.openai.com/v1/chat/completions";
+const GEMINI_API_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent";
 
 export function buildInsightsPrompt(userData) {
   const lines = ["You are a friendly health assistant analyzing a user's health data. Provide clear, non-alarming insights."];
@@ -52,11 +53,19 @@ export function buildInsightsPrompt(userData) {
   return lines.join("\n");
 }
 
-export async function generateInsights(prompt, { apiKey, model = DEFAULT_MODEL } = {}) {
+export async function generateInsights(prompt, { apiKey, model, provider = "openai" } = {}) {
   if (!apiKey) {
-    throw new Error("OpenAI API key required. Set OPENAI_API_KEY environment variable.");
+    throw new Error(`OpenAI API key required. Set OPENAI_API_KEY environment variable.`);
   }
   
+  if (provider === "gemini") {
+    return generateGeminiInsights(prompt, { apiKey, model: model || "gemini-2.0-flash" });
+  }
+  
+  return generateOpenAIInsights(prompt, { apiKey, model: model || DEFAULT_OPENAI_MODEL });
+}
+
+async function generateOpenAIInsights(prompt, { apiKey, model }) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 60_000);
   
@@ -99,9 +108,55 @@ export async function generateInsights(prompt, { apiKey, model = DEFAULT_MODEL }
   };
 }
 
-export async function generateAndStoreInsights(userData, { apiKey, model } = {}) {
+async function generateGeminiInsights(prompt, { apiKey, model }) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 60_000);
+  
+  let response;
+  try {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+    response = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        contents: [{
+          parts: [{ text: prompt }]
+        }],
+        systemInstruction: {
+          parts: [{ text: "You are CheerBud, a friendly health assistant. Provide clear, actionable, non-alarming health insights. Never diagnose. Always suggest discussing with a healthcare provider." }]
+        },
+        generationConfig: {
+          maxOutputTokens: 800,
+          temperature: 0.7
+        }
+      }),
+      signal: controller.signal
+    });
+  } finally {
+    clearTimeout(timeout);
+  }
+  
+  if (!response.ok) {
+    const details = await response.text();
+    throw new Error(`Gemini API error (${response.status}): ${details}`);
+  }
+  
+  const payload = await response.json();
+  const summary = payload.candidates?.[0]?.content?.parts?.[0]?.text || "";
+  
+  return {
+    summary,
+    model,
+    generatedAt: new Date().toISOString(),
+    tokensUsed: payload.usageMetadata?.totalTokenCount || 0
+  };
+}
+
+export async function generateAndStoreInsights(userData, { apiKey, model, provider } = {}) {
   const prompt = buildInsightsPrompt(userData);
-  const result = await generateInsights(prompt, { apiKey, model });
+  const result = await generateInsights(prompt, { apiKey, model, provider });
   
   return {
     prompt,

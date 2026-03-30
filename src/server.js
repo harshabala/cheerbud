@@ -774,7 +774,7 @@ app.post("/api/insights/generate", async (req, res) => {
   }
 
   try {
-    const result = await generateAndStoreInsights(userData, { apiKey });
+    const result = await generateAndStoreInsights(userData, { apiKey, provider: aiSettings.provider });
 
     await store.updateUserAiSettings(session.userId, {
       lastInsight: result.summary,
