@@ -147,7 +147,8 @@ function createDataStore({ storageDir = getDefaultStorageDir(), stateFileName = 
       state.metadata.lastUpdatedAt = new Date().toISOString();
       try {
         await createBackup(state);
-      } catch {
+      } catch (err) {
+        console.warn("Backup failed:", err);
       }
       await writeState(state);
     } finally {
@@ -217,7 +218,7 @@ function createDataStore({ storageDir = getDefaultStorageDir(), stateFileName = 
 
   async function deleteUser(userId) {
     const state = await getState();
-    if (!state.users[userId]) return;
+    if (!state.users[userId]) throw new Error("User not found");
     delete state.users[userId];
     delete state.userData[userId];
     await saveState(state);
@@ -268,7 +269,7 @@ function createDataStore({ storageDir = getDefaultStorageDir(), stateFileName = 
 
   async function deleteReport(userId, reportId) {
     const state = await getState();
-    if (!state.userData[userId]) return;
+    if (!state.userData[userId]) throw new Error("User data not found");
     state.userData[userId].reports = state.userData[userId].reports.filter((r) => r.id !== reportId);
     await saveState(state);
   }
