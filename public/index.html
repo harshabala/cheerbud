@@ -104,13 +104,53 @@
 
     <div class="bg-pattern"></div>
     <main class="container">
-      <header class="hero">
-        <p class="kicker">CheerBud Health App</p>
-        <h1>Gold Precision Health Dashboard</h1>
-        <p class="subtitle">
-          Monitor wellness data, sync wearables, and securely upload lab reports in PDF or screenshot format.
-        </p>
+      <header class="dashboard-header">
+        <div class="user-info">
+          <div class="user-avatar" id="userAvatar">M</div>
+          <div>
+            <div class="user-name" id="userName">Me</div>
+          </div>
+        </div>
+        <div class="user-dropdown">
+          <button class="user-dropdown-btn" id="userDropdownBtn">
+            Menu
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+              <path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+          </button>
+          <div class="user-dropdown-menu" id="userDropdownMenu">
+            <button class="dropdown-item" id="myProfileBtn">My Profile</button>
+            <button class="dropdown-item" id="changePinBtn">Change PIN</button>
+            <div class="dropdown-divider"></div>
+            <button class="dropdown-item" id="manageUsersBtn" style="display:none;">Manage Users</button>
+            <div class="dropdown-divider"></div>
+            <button class="dropdown-item" id="logoutBtn">Switch User</button>
+          </div>
+        </div>
       </header>
+
+      <section id="settingsPanel" class="panel settings-panel">
+        <div class="manage-users-header">
+          <h2>Manage Users</h2>
+          <button id="closeSettingsBtn" class="btn-secondary">Close</button>
+        </div>
+        <div id="usersList" class="user-list"></div>
+        <p id="maxUsersNote" class="max-users-note" style="display:none;">Maximum of 6 users reached</p>
+        <div id="addUserInSettings" style="margin-top: 16px;">
+          <h3 style="font-family: Cinzel, serif; font-size: 1rem; margin-bottom: 10px;">Add Family Member</h3>
+          <form id="settingsAddUserForm" class="form-stack">
+            <label>
+              Name
+              <input type="text" name="name" placeholder="Their name" required />
+            </label>
+            <label>
+              PIN (4-6 digits)
+              <input type="password" name="pin" placeholder="4-6 digits" maxlength="6" pattern="\d{4,6}" required />
+            </label>
+            <button type="submit" class="btn-primary">Create User</button>
+          </form>
+        </div>
+      </section>
 
       <section class="cards" id="metricCards"></section>
 
