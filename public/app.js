@@ -4,6 +4,61 @@ const reportNode = document.getElementById("reportList");
 const integrationStatusNode = document.getElementById("integrationStatus");
 const toastNode = document.getElementById("toast");
 
+const auth = {
+  sessionId: localStorage.getItem('sessionId'),
+  userId: localStorage.getItem('userId'),
+  name: localStorage.getItem('userName'),
+  isAdmin: localStorage.getItem('isAdmin') === 'true'
+};
+
+function setSession(sessionId, userId, name, isAdmin) {
+  auth.sessionId = sessionId;
+  auth.userId = userId;
+  auth.name = name;
+  auth.isAdmin = isAdmin;
+  localStorage.setItem('sessionId', sessionId);
+  localStorage.setItem('userId', userId);
+  localStorage.setItem('userName', name);
+  localStorage.setItem('isAdmin', String(isAdmin));
+}
+
+function clearSession() {
+  auth.sessionId = null;
+  auth.userId = null;
+  auth.name = null;
+  auth.isAdmin = false;
+  localStorage.removeItem('sessionId');
+  localStorage.removeItem('userId');
+  localStorage.removeItem('userName');
+  localStorage.removeItem('isAdmin');
+}
+
+async function api(url, options = {}) {
+  const headers = { ...options.headers };
+  if (auth.sessionId) headers['x-session-id'] = auth.sessionId;
+  const res = await fetch(url, { ...options, headers });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401) {
+    clearSession();
+    if (typeof window.showLoginScreen === 'function') window.showLoginScreen();
+    throw new Error(data.error || 'Session expired');
+  }
+  if (!res.ok) throw new Error(data.error || 'Request failed');
+  return data;
+}
+
+function setLoading(button, loading) {
+  if (!button) return;
+  if (loading) {
+    button.dataset.originalText = button.textContent;
+    button.textContent = 'Loading...';
+    button.disabled = true;
+  } else {
+    button.textContent = button.dataset.originalText || button.textContent;
+    button.disabled = false;
+  }
+}
+
 function showToast(message, type = "success") {
   if (!toastNode) return;
   toastNode.textContent = message;
@@ -11,17 +66,6 @@ function showToast(message, type = "success") {
   setTimeout(() => {
     toastNode.className = "toast hidden";
   }, 3200);
-}
-
-async function requestJson(url, options = {}) {
-  const response = await fetch(url, options);
-  const payload = await response.json();
-
-  if (!response.ok) {
-    throw new Error(payload.error || "Request failed");
-  }
-
-  return payload;
 }
 
 function formatValue(value, suffix = "") {
@@ -166,8 +210,8 @@ function hydrateSyncForms(integrations = {}) {
   }
 }
 
-async function loadDashboard() {
-  const data = await requestJson("/api/dashboard");
+async function showDashboard() {
+  const data = await api("/api/dashboard");
   renderCards(data.summary);
   renderTrend(data.trend);
   renderReports(data.reports);
@@ -179,7 +223,7 @@ const refreshBtn = document.getElementById("refreshDashboard");
 if (refreshBtn) {
   refreshBtn.addEventListener("click", async () => {
     try {
-      await loadDashboard();
+      await showDashboard();
       showToast("Dashboard refreshed");
     } catch (error) {
       showToast(error.message, "error");
@@ -193,11 +237,16 @@ if (uploadForm) {
     event.preventDefault();
     const formEl = event.currentTarget;
     const formData = new FormData(formEl);
+    const submitBtn = formEl.querySelector('button[type="submit"]');
 
     try {
+      setLoading(submitBtn, true);
+      const headers = {};
+      if (auth.sessionId) headers['x-session-id'] = auth.sessionId;
       const payload = await fetch("/api/reports/upload", {
         method: "POST",
-        body: formData
+        body: formData,
+        headers
       }).then(async (response) => {
         const body = await response.json();
         if (!response.ok) {
@@ -207,7 +256,7 @@ if (uploadForm) {
       });
 
       formEl.reset();
-      await loadDashboard();
+      await showDashboard();
 
       const count = Number(payload?.report?.analysis?.metricCount || 0);
       if (count > 0) {
@@ -217,6 +266,8 @@ if (uploadForm) {
       }
     } catch (error) {
       showToast(error.message, "error");
+    } finally {
+      setLoading(submitBtn, false);
     }
   });
 }
@@ -227,18 +278,22 @@ if (googleFitForm) {
     event.preventDefault();
     const formEl = event.currentTarget;
     const form = new FormData(formEl);
+    const submitBtn = formEl.querySelector('button[type="submit"]');
 
     try {
-      const payload = await requestJson("/api/integrations/google-fit/sync", {
+      setLoading(submitBtn, true);
+      const payload = await api("/api/integrations/google-fit/sync", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ accessToken: form.get("accessToken") })
       });
 
-      await loadDashboard();
+      await showDashboard();
       showToast(payload.warning || "Google Fit sync complete");
     } catch (error) {
       showToast(error.message, "error");
+    } finally {
+      setLoading(submitBtn, false);
     }
   });
 }
@@ -249,9 +304,11 @@ if (appleHealthForm) {
     event.preventDefault();
     const formEl = event.currentTarget;
     const form = new FormData(formEl);
+    const submitBtn = formEl.querySelector('button[type="submit"]');
 
     try {
-      const payload = await requestJson("/api/integrations/apple-health/sync", {
+      setLoading(submitBtn, true);
+      const payload = await api("/api/integrations/apple-health/sync", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -260,14 +317,32 @@ if (appleHealthForm) {
         })
       });
 
-      await loadDashboard();
+      await showDashboard();
       showToast(payload.warning || "Apple Health sync complete");
     } catch (error) {
       showToast(error.message, "error");
+    } finally {
+      setLoading(submitBtn, false);
     }
   });
 }
 
-loadDashboard().catch((error) => {
-  showToast(error.message, "error");
-});
+window.showDashboard = showDashboard;
+
+async function initApp() {
+  if (auth.sessionId) {
+    try {
+      const data = await api('/api/auth/session');
+      setSession(data.sessionId, data.userId, data.name, data.isAdmin);
+      showDashboard();
+      return;
+    } catch {}
+  }
+  if (typeof window.showLoginScreen === 'function') {
+    window.showLoginScreen();
+  } else {
+    showDashboard();
+  }
+}
+
+document.addEventListener('DOMContentLoaded', initApp);
