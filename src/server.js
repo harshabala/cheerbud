@@ -421,7 +421,19 @@ function listenOnPort({ port, host }) {
 async function init() {
   const state = await store.getState();
   if (Object.keys(state.users).length === 0) {
-    console.log("[init] No users found — v2 schema ready, onboarding needed");
+    const oldStatePath = path.join(configuredStorageDir, "app-state.json");
+    try {
+      const oldData = JSON.parse(await fs.readFile(oldStatePath, "utf8"));
+      if (oldData && (oldData.reports?.length > 0 || oldData.integrations?.googleFit?.connected || oldData.integrations?.appleHealth?.connected)) {
+        console.log("[init] Migrating v1 data to v2 schema...");
+        await store.migrateFromV1(oldData, "Me", "");
+        console.log("[init] Migration complete. Please set up your profile.");
+      } else {
+        console.log("[init] No users found — v2 schema ready, onboarding needed");
+      }
+    } catch {
+      console.log("[init] No users found — v2 schema ready, onboarding needed");
+    }
   }
 }
 
