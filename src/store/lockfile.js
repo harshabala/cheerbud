@@ -1,32 +1,28 @@
-import { promises as fs } from "fs";
+import { open } from "node:fs/promises";
 
 export function createLockfile(lockPath) {
-  let lockHeld = false;
-  let currentRelease = null;
   let lockFd = null;
+  let released = false;
+
+  async function release() {
+    if (released || lockFd === null) return;
+    released = true;
+    const fd = lockFd;
+    lockFd = null;
+    try {
+      await fd.close();
+    } catch {
+    }
+  }
 
   return {
     async acquire() {
-      if (currentRelease) {
-        return currentRelease;
-      }
+      if (lockFd !== null) return release;
 
-      lockFd = await fs.open(lockPath, "a");
-      lockHeld = true;
+      lockFd = await open(lockPath, "a");
+      released = false;
 
-      currentRelease = async () => {
-        if (!lockHeld) return;
-
-        lockHeld = false;
-        currentRelease = null;
-
-        if (lockFd) {
-          await lockFd.close();
-          lockFd = null;
-        }
-      };
-
-      return currentRelease;
+      return release;
     },
   };
 }
