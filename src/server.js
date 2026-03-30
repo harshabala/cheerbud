@@ -46,6 +46,7 @@ const store = createDataStore({ storageDir: configuredStorageDir });
 
 const PEPPER = process.env.CHEERBUD_PEPPER || "dev-pepper-change-in-production-32chars!";
 const sessionStore = createSessionStore();
+const requireSession = createRequireSession(() => sessionStore);
 
 const loginAttempts = new Map();
 const LOGIN_RATE_LIMIT = 10;
@@ -184,24 +185,24 @@ app.get("/api/health", (_req, res) => {
   res.json({ status: "ok", timestamp: new Date().toISOString() });
 });
 
+app.use("/api/dashboard", requireSession);
+app.use("/api/reports", requireSession);
+
 app.get("/api/dashboard", async (req, res) => {
-  const userId = req.headers["x-user-id"];
-  if (!userId) return res.status(401).json({ error: "Not authenticated" });
+  const userId = req.userId;
   const state = await store.getState();
   res.json(buildDashboard(userId, state));
 });
 
 app.get("/api/reports", async (req, res) => {
-  const userId = req.headers["x-user-id"];
-  if (!userId) return res.status(401).json({ error: "Not authenticated" });
+  const userId = req.userId;
   const state = await store.getState();
   const userData = state.userData[userId];
   res.json({ reports: userData ? userData.reports : [] });
 });
 
 app.post("/api/reports/upload", upload.single("report"), async (req, res) => {
-  const userId = req.headers["x-user-id"];
-  if (!userId) return res.status(401).json({ error: "Not authenticated" });
+  const userId = req.userId;
 
   if (!req.file) {
     res.status(400).json({ error: "No report file uploaded." });
@@ -247,9 +248,49 @@ app.post("/api/reports/upload", upload.single("report"), async (req, res) => {
   res.status(201).json({ report });
 });
 
-app.post("/api/integrations/google-fit/sync", async (req, res) => {
-  const userId = req.headers["x-user-id"];
-  if (!userId) return res.status(401).json({ error: "Not authenticated" });
+app.delete("/api/reports/:id", async (req, res) => {
+  const userId = req.userId;
+  const reportId = req.params.id;
+
+  try {
+    await store.deleteReport(userId, reportId);
+    res.json({ ok: true });
+  } catch (err) {
+    if (err.message === "User data not found") {
+      return res.status(401).json({ error: "Not authenticated" });
+    }
+    if (err.message === "Report not found") {
+      return res.status(404).json({ error: "Report not found" });
+    }
+    throw err;
+  }
+});
+
+app.patch("/api/reports/:id", async (req, res) => {
+  const userId = req.userId;
+  const reportId = req.params.id;
+  const { notes } = req.body || {};
+
+  if (!notes) return res.status(400).json({ error: "notes required" });
+
+  try {
+    const updated = await store.updateReport(userId, reportId, { notes });
+    res.json({ report: updated });
+  } catch (err) {
+    if (err.message === "User data not found") {
+      return res.status(401).json({ error: "Not authenticated" });
+    }
+    if (err.message === "Report not found") {
+      return res.status(404).json({ error: "Report not found" });
+    }
+    throw err;
+  }
+});
+
+app.post("/api/integrations/google-fit/sync", async (req, res, next) => {
+  await new Promise((resolve) => requireSession(req, res, resolve));
+  if (res.headersSent) return;
+  const userId = req.userId;
 
   const state = await store.getState();
   const userData = state.userData[userId] || { reports: [], integrations: { googleFit: {}, appleHealth: {} } };
@@ -323,9 +364,10 @@ app.post("/api/integrations/google-fit/sync", async (req, res) => {
   }
 });
 
-app.post("/api/integrations/apple-health/sync", async (req, res) => {
-  const userId = req.headers["x-user-id"];
-  if (!userId) return res.status(401).json({ error: "Not authenticated" });
+app.post("/api/integrations/apple-health/sync", async (req, res, next) => {
+  await new Promise((resolve) => requireSession(req, res, resolve));
+  if (res.headersSent) return;
+  const userId = req.userId;
 
   const state = await store.getState();
   const userData = state.userData[userId] || { reports: [], integrations: { googleFit: {}, appleHealth: {} } };
