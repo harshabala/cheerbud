@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CheerBud Health Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Manrope:wght@400;500;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="bg-pattern"></div>
+    <main class="container">
+      <header class="hero">
+        <p class="kicker">CheerBud Health App</p>
+        <h1>Gold Precision Health Dashboard</h1>
+        <p class="subtitle">
+          Monitor wellness data, sync wearables, and securely upload lab reports in PDF or screenshot format.
+        </p>
+      </header>
+
+      <section class="cards" id="metricCards"></section>
+
+      <section class="panel">
+        <div class="panel-title-row">
+          <h2>7-Day Activity Trend</h2>
+          <button id="refreshDashboard" class="btn-secondary">Refresh</button>
+        </div>
+        <div id="trendChart" class="trend-chart"></div>
+      </section>
+
+      <section class="panel two-col">
+        <div>
+          <h2>Integrations</h2>
+          <p class="small-text">Sync Google Fit and Apple Health bridge data.</p>
+
+          <form id="googleFitForm" class="form-stack">
+            <h3>Google Fit Sync</h3>
+            <label>
+              Access Token
+              <input type="password" name="accessToken" placeholder="ya29..." />
+            </label>
+            <button class="btn-primary" type="submit">Sync Google Fit</button>
+          </form>
+
+          <form id="appleHealthForm" class="form-stack">
+            <h3>Apple Health Sync</h3>
+            <label>
+              Bridge URL
+              <input type="url" name="bridgeUrl" placeholder="https://your-bridge.app" />
+            </label>
+            <label>
+              API Key (optional)
+              <input type="password" name="apiKey" placeholder="Optional key" />
+            </label>
+            <button class="btn-primary" type="submit">Sync Apple Health</button>
+          </form>
+
+          <div id="integrationStatus" class="small-text"></div>
+        </div>
+
+        <div>
+          <h2>Upload Health Report</h2>
+          <p class="small-text">Accepted formats: PDF, PNG, JPG, WEBP, HEIC</p>
+          <form id="uploadForm" class="form-stack" enctype="multipart/form-data">
+            <label>
+              Report File
+              <input type="file" name="report" accept=".pdf,image/*" required />
+            </label>
+            <label>
+              Notes
+              <textarea name="notes" rows="4" placeholder="Add report context"></textarea>
+            </label>
+            <button class="btn-primary" type="submit">Upload Report</button>
+          </form>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>Recent Reports</h2>
+        <ul id="reportList" class="report-list"></ul>
+      </section>
+    </main>
+
+    <div id="toast" class="toast hidden"></div>
+    <script src="/app.js" defer></script>
+  </body>
+</html>

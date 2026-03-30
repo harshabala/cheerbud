@@ -1,0 +1,425 @@
+import path from "node:path";
+import { promises as fs } from "node:fs";
+import { fileURLToPath } from "node:url";
+import crypto from "node:crypto";
+import os from "node:os";
+
+import dotenv from "dotenv";
+import express from "express";
+import multer from "multer";
+
+import { getState, addReport, updateIntegration } from "./store/dataStore.js";
+import { fetchGoogleFitSummary } from "./services/googleFitService.js";
+import { fetchAppleHealthSummary } from "./services/appleHealthService.js";
+import {
+  analyzeReportFile,
+  buildLocalIntegrationFallback,
+  buildReportInsights,
+  getReportFilePath,
+  mergeTrendSeries
+} from "./services/reportAnalysisService.js";
+
+dotenv.config();
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const publicDir = path.resolve(__dirname, "../public");
+const fallbackDesktopStorageDir = __dirname.includes(".asar")
+  ? path.join(os.homedir(), "Library", "Application Support", "CheerBud Health", "storage")
+  : null;
+const configuredStorageDir = process.env.CHEERBUD_STORAGE_DIR
+  ? path.resolve(process.env.CHEERBUD_STORAGE_DIR)
+  : fallbackDesktopStorageDir
+    ? fallbackDesktopStorageDir
+  : path.resolve(__dirname, "..");
+const uploadsDir = process.env.CHEERBUD_UPLOADS_DIR
+  ? path.resolve(process.env.CHEERBUD_UPLOADS_DIR)
+  : path.join(configuredStorageDir, "uploads");
+
+await fs.mkdir(uploadsDir, { recursive: true });
+
+const app = express();
+const preferredPort = Number(process.env.PORT || 3000);
+
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+app.use("/uploads", express.static(uploadsDir));
+app.use(express.static(publicDir));
+
+const storage = multer.diskStorage({
+  destination: (_req, _file, cb) => cb(null, uploadsDir),
+  filename: (_req, file, cb) => {
+    const extension = path.extname(file.originalname).toLowerCase();
+    const safeName = crypto.randomUUID();
+    cb(null, `${safeName}${extension}`);
+  }
+});
+
+const upload = multer({
+  storage,
+  fileFilter: (_req, file, cb) => {
+    const allowedTypes = [
+      "application/pdf",
+      "image/png",
+      "image/jpeg",
+      "image/webp",
+      "image/heic",
+      "image/heif"
+    ];
+
+    if (allowedTypes.includes(file.mimetype)) {
+      cb(null, true);
+      return;
+    }
+
+    cb(new Error("Only PDF and image files are allowed."));
+  },
+  limits: {
+    fileSize: 15 * 1024 * 1024
+  }
+});
+
+function average(values = []) {
+  if (!values.length) return 0;
+  return Number((values.reduce((sum, value) => sum + value, 0) / values.length).toFixed(2));
+}
+
+function sanitizeIntegrationForClient(name, integration = {}) {
+  const settings = integration.settings || {};
+
+  if (name === "googleFit") {
+    return {
+      ...integration,
+      settings: {
+        hasAccessToken: Boolean(settings.accessToken)
+      }
+    };
+  }
+
+  if (name === "appleHealth") {
+    return {
+      ...integration,
+      settings: {
+        bridgeUrl: settings.bridgeUrl || "",
+        hasApiKey: Boolean(settings.apiKey)
+      }
+    };
+  }
+
+  return integration;
+}
+
+function buildDashboard(state) {
+  const googleData = state.integrations.googleFit?.data || {};
+  const appleData = state.integrations.appleHealth?.data || {};
+  const reportInsights = buildReportInsights(state.reports);
+
+  const steps7d =
+    Number(googleData.totals?.steps7d || 0) +
+    Number(appleData.totals?.steps7d || 0) +
+    Number(reportInsights.totals?.steps7d || 0);
+  const calories7d =
+    Number(googleData.totals?.calories7d || 0) +
+    Number(appleData.totals?.calories7d || 0) +
+    Number(reportInsights.totals?.calories7d || 0);
+
+  const sleepCandidates = [
+    Number(appleData.totals?.sleepAvgHours || 0),
+    Number(googleData.totals?.sleepAvgHours || 0),
+    Number(reportInsights.totals?.sleepAvgHours || 0)
+  ].filter((value) => value > 0);
+  const sleepAvgHours = Number(average(sleepCandidates).toFixed(1));
+
+  const trend = mergeTrendSeries(googleData.trend || [], appleData.trend || [], reportInsights.trend || []).slice(-14);
+
+  return {
+    summary: {
+      reportsUploaded: state.reports.length,
+      parsedReports: reportInsights.parsedReports,
+      steps7d,
+      calories7d,
+      sleepAvgHours,
+      avgHeartRateBpm: reportInsights.latest?.heartRateBpm || null,
+      latestGlucoseMgDl: reportInsights.latest?.glucoseMgDl || null,
+      latestWeightKg: reportInsights.latest?.weightKg || null,
+      latestBloodPressure: reportInsights.latest?.bloodPressure || null,
+      lastReportUploadedAt: state.reports[0]?.uploadedAt || null
+    },
+    trend,
+    integrations: {
+      googleFit: sanitizeIntegrationForClient("googleFit", state.integrations.googleFit),
+      appleHealth: sanitizeIntegrationForClient("appleHealth", state.integrations.appleHealth)
+    },
+    reports: state.reports.slice(0, 12),
+    insights: reportInsights
+  };
+}
+
+app.get("/api/health", (_req, res) => {
+  res.json({ status: "ok", timestamp: new Date().toISOString() });
+});
+
+app.get("/api/dashboard", async (_req, res) => {
+  const state = await getState();
+  res.json(buildDashboard(state));
+});
+
+app.get("/api/reports", async (_req, res) => {
+  const state = await getState();
+  res.json({ reports: state.reports });
+});
+
+app.post("/api/reports/upload", upload.single("report"), async (req, res) => {
+  if (!req.file) {
+    res.status(400).json({ error: "No report file uploaded." });
+    return;
+  }
+
+  const uploadedAt = new Date().toISOString();
+  const filePath = getReportFilePath({ uploadsDir, storedName: req.file.filename });
+
+  let analysis = {
+    extractedAt: uploadedAt,
+    source: "none",
+    metrics: {},
+    metricCount: 0,
+    parserVersion: "2.0"
+  };
+
+  try {
+    analysis = await analyzeReportFile({
+      filePath,
+      mimeType: req.file.mimetype,
+      notes: req.body.notes || "",
+      originalName: req.file.originalname,
+      uploadedAt
+    });
+  } catch (error) {
+    analysis.parseWarning = error.message;
+  }
+
+  const report = {
+    id: crypto.randomUUID(),
+    originalName: req.file.originalname,
+    storedName: req.file.filename,
+    mimeType: req.file.mimetype,
+    size: req.file.size,
+    notes: req.body.notes || "",
+    uploadedAt,
+    path: `/uploads/${req.file.filename}`,
+    analysis
+  };
+
+  await addReport(report);
+  res.status(201).json({ report });
+});
+
+app.post("/api/integrations/google-fit/sync", async (req, res) => {
+  const state = await getState();
+  const existing = state.integrations.googleFit || {};
+  const settings = existing.settings || {};
+  const incomingAccessToken = typeof req.body?.accessToken === "string" ? req.body.accessToken.trim() : "";
+  const accessToken = incomingAccessToken || settings.accessToken || process.env.GOOGLE_FIT_ACCESS_TOKEN || "";
+
+  try {
+    if (!accessToken) {
+      const fallback = buildLocalIntegrationFallback({
+        provider: "googleFit",
+        reports: state.reports
+      });
+
+      const integrationState = await updateIntegration("googleFit", {
+        connected: fallback.totals.steps7d > 0 || fallback.totals.calories7d > 0,
+        lastSync: new Date().toISOString(),
+        syncMode: "report-analysis",
+        data: fallback
+      });
+
+      res.json({
+        integration: sanitizeIntegrationForClient("googleFit", integrationState),
+        warning: "No Google Fit token configured. Loaded health data from uploaded reports."
+      });
+      return;
+    }
+
+    const data = await fetchGoogleFitSummary({ accessToken });
+
+    const integrationState = await updateIntegration("googleFit", {
+      connected: true,
+      lastSync: new Date().toISOString(),
+      syncMode: "google-fit-api",
+      lastError: null,
+      settings: {
+        ...(incomingAccessToken ? { accessToken: incomingAccessToken } : {})
+      },
+      data
+    });
+
+    res.json({ integration: sanitizeIntegrationForClient("googleFit", integrationState) });
+  } catch (error) {
+    const fallback = buildLocalIntegrationFallback({
+      provider: "googleFit",
+      reports: state.reports
+    });
+
+    if (fallback.totals.steps7d > 0 || fallback.totals.calories7d > 0) {
+      const integrationState = await updateIntegration("googleFit", {
+        connected: true,
+        lastSync: new Date().toISOString(),
+        syncMode: "report-analysis",
+        lastError: error.message,
+        data: fallback
+      });
+
+      res.json({
+        integration: sanitizeIntegrationForClient("googleFit", integrationState),
+        warning: `Google Fit API sync failed (${error.message}). Loaded uploaded report data instead.`
+      });
+      return;
+    }
+
+    await updateIntegration("googleFit", {
+      connected: false,
+      lastError: error.message
+    });
+    res.status(400).json({ error: error.message });
+  }
+});
+
+app.post("/api/integrations/apple-health/sync", async (req, res) => {
+  const state = await getState();
+  const existing = state.integrations.appleHealth || {};
+  const settings = existing.settings || {};
+
+  const incomingBridgeUrl = typeof req.body?.bridgeUrl === "string" ? req.body.bridgeUrl.trim() : "";
+  const incomingApiKey = typeof req.body?.apiKey === "string" ? req.body.apiKey.trim() : "";
+
+  const bridgeUrl = incomingBridgeUrl || settings.bridgeUrl || process.env.APPLE_HEALTH_BRIDGE_URL || "";
+  const apiKey = incomingApiKey || settings.apiKey || process.env.APPLE_HEALTH_BRIDGE_KEY || "";
+
+  try {
+    if (!bridgeUrl) {
+      const fallback = buildLocalIntegrationFallback({
+        provider: "appleHealth",
+        reports: state.reports
+      });
+
+      const integrationState = await updateIntegration("appleHealth", {
+        connected: fallback.totals.steps7d > 0 || fallback.totals.sleepAvgHours > 0,
+        lastSync: new Date().toISOString(),
+        syncMode: "report-analysis",
+        data: fallback
+      });
+
+      res.json({
+        integration: sanitizeIntegrationForClient("appleHealth", integrationState),
+        warning: "No Apple Health bridge configured. Loaded health data from uploaded reports."
+      });
+      return;
+    }
+
+    const data = await fetchAppleHealthSummary({ bridgeUrl, apiKey });
+
+    const integrationState = await updateIntegration("appleHealth", {
+      connected: true,
+      lastSync: new Date().toISOString(),
+      syncMode: "apple-health-bridge",
+      lastError: null,
+      settings: {
+        bridgeUrl,
+        ...(incomingApiKey ? { apiKey: incomingApiKey } : {})
+      },
+      data
+    });
+
+    res.json({ integration: sanitizeIntegrationForClient("appleHealth", integrationState) });
+  } catch (error) {
+    const fallback = buildLocalIntegrationFallback({
+      provider: "appleHealth",
+      reports: state.reports
+    });
+
+    if (fallback.totals.steps7d > 0 || fallback.totals.sleepAvgHours > 0) {
+      const integrationState = await updateIntegration("appleHealth", {
+        connected: true,
+        lastSync: new Date().toISOString(),
+        syncMode: "report-analysis",
+        lastError: error.message,
+        data: fallback
+      });
+
+      res.json({
+        integration: sanitizeIntegrationForClient("appleHealth", integrationState),
+        warning: `Apple Health bridge sync failed (${error.message}). Loaded uploaded report data instead.`
+      });
+      return;
+    }
+
+    await updateIntegration("appleHealth", {
+      connected: false,
+      lastError: error.message
+    });
+    res.status(400).json({ error: error.message });
+  }
+});
+
+app.use((error, _req, res, _next) => {
+  if (error instanceof multer.MulterError) {
+    res.status(400).json({ error: error.message });
+    return;
+  }
+
+  res.status(400).json({ error: error.message || "Unexpected error" });
+});
+
+app.get("*", (_req, res) => {
+  res.sendFile(path.join(publicDir, "index.html"));
+});
+
+function listenOnPort({ port, host }) {
+  return new Promise((resolve, reject) => {
+    const server = app.listen(port, host, () => {
+      const address = server.address();
+      const activePort =
+        typeof address === "object" && address && "port" in address ? address.port : Number(port);
+      resolve({ server, port: activePort });
+    });
+
+    server.once("error", (error) => {
+      reject(error);
+    });
+  });
+}
+
+export async function startServer({ port = preferredPort, maxFallbacks = 20, host } = {}) {
+  let currentPort = Number.isFinite(Number(port)) ? Number(port) : 3000;
+  let attempts = 0;
+
+  while (true) {
+    try {
+      const { server, port: activePort } = await listenOnPort({ port: currentPort, host });
+      console.log(`Health app running on http://localhost:${activePort}`);
+      return { server, port: activePort };
+    } catch (error) {
+      if (error?.code === "EADDRINUSE" && attempts < maxFallbacks) {
+        attempts += 1;
+        currentPort += 1;
+        console.warn(`Port ${currentPort - 1} is busy, retrying on ${currentPort}...`);
+        continue;
+      }
+
+      throw error;
+    }
+  }
+}
+
+export { app };
+
+const isDirectRun = process.argv[1] && path.resolve(process.argv[1]) === __filename;
+
+if (isDirectRun) {
+  startServer({ port: preferredPort }).catch((error) => {
+    console.error(`Failed to start server: ${error.message}`);
+    process.exit(1);
+  });
+}
