@@ -13,6 +13,66 @@
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
+    <div id="loginScreen" class="screen hidden">
+      <div class="login-container">
+        <div class="login-header">
+          <h1 class="login-title">CheerBud</h1>
+          <p class="login-subtitle">Health Dashboard</p>
+        </div>
+        
+        <div id="loginError" class="login-error hidden"></div>
+        
+        <div id="userSelect" class="user-select hidden"></div>
+        
+        <div id="pinPad" class="pin-pad">
+          <div class="pin-dots" id="pinDots">
+            <span class="pin-dot"></span>
+            <span class="pin-dot"></span>
+            <span class="pin-dot"></span>
+            <span class="pin-dot"></span>
+            <span class="pin-dot"></span>
+            <span class="pin-dot"></span>
+          </div>
+          <div class="pin-numpad">
+            <button class="pin-btn" data-digit="1">1</button>
+            <button class="pin-btn" data-digit="2">2</button>
+            <button class="pin-btn" data-digit="3">3</button>
+            <button class="pin-btn" data-digit="4">4</button>
+            <button class="pin-btn" data-digit="5">5</button>
+            <button class="pin-btn" data-digit="6">6</button>
+            <button class="pin-btn" data-digit="7">7</button>
+            <button class="pin-btn" data-digit="8">8</button>
+            <button class="pin-btn" data-digit="9">9</button>
+            <button class="pin-btn pin-btn-clear" data-action="clear">C</button>
+            <button class="pin-btn" data-digit="0">0</button>
+            <button class="pin-btn pin-btn-backspace" data-action="backspace">⌫</button>
+          </div>
+        </div>
+        
+        <div class="login-footer">
+          <button id="showUserListBtn" class="btn-link">Switch User</button>
+          <span class="login-footer-divider">•</span>
+          <button id="showAddUserBtn" class="btn-link hidden">Add Family Member</button>
+        </div>
+        
+        <div id="addUserSection" class="add-user-section hidden">
+          <h3>Add Family Member</h3>
+          <form id="addUserForm" class="form-stack">
+            <label>
+              Name
+              <input type="text" name="name" placeholder="Their name" required />
+            </label>
+            <label>
+              PIN (4-6 digits)
+              <input type="password" name="pin" placeholder="4-6 digits" maxlength="6" pattern="\d{4,6}" required />
+            </label>
+            <button type="submit" class="btn-primary">Create User</button>
+          </form>
+          <button id="cancelAddUser" class="btn-secondary">Cancel</button>
+        </div>
+      </div>
+    </div>
+
     <div class="bg-pattern"></div>
     <main class="container">
       <header class="hero">
