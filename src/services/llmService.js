@@ -1,0 +1,110 @@
+const DEFAULT_MODEL = "gpt-4o-mini";
+const OPENAI_API_URL = "https://api.openai.com/v1/chat/completions";
+
+export function buildInsightsPrompt(userData) {
+  const lines = ["You are a friendly health assistant analyzing a user's health data. Provide clear, non-alarming insights."];
+  
+  lines.push("\n## Activity Data (Last 7 Days)");
+  
+  const totals = { steps: 0, calories: 0 };
+  
+  const gfData = userData.integrations?.googleFit?.data?.totals || {};
+  const ahData = userData.integrations?.appleHealth?.data?.totals || {};
+  
+  totals.steps += Number(gfData.steps7d || 0) + Number(ahData.steps7d || 0);
+  totals.calories += Number(gfData.calories7d || 0) + Number(ahData.calories7d || 0);
+  
+  for (const report of (userData.reports || [])) {
+    const metrics = report.analysis?.metrics || {};
+    totals.steps += Number(metrics.steps || 0);
+    totals.calories += Number(metrics.calories || 0);
+  }
+  
+  lines.push(`- Total Steps: ${totals.steps.toLocaleString()}`);
+  lines.push(`- Total Calories: ${totals.calories.toLocaleString()}`);
+  
+  const sleepHours = userData.integrations?.appleHealth?.data?.totals?.sleepAvgHours;
+  if (sleepHours) {
+    lines.push(`- Average Sleep: ${Number(sleepHours).toFixed(1)} hours`);
+  }
+  
+  lines.push("\n## Recent Reports");
+  const recentReports = (userData.reports || []).slice(0, 5);
+  for (const report of recentReports) {
+    const name = report.originalName || "Unnamed report";
+    const metrics = report.analysis?.metrics || {};
+    const parts = [];
+    if (metrics.steps) parts.push(`${metrics.steps.toLocaleString()} steps`);
+    if (metrics.calories) parts.push(`${metrics.calories} cal`);
+    if (metrics.heartRateBpm) parts.push(`${metrics.heartRateBpm} bpm`);
+    if (metrics.glucoseMgDl) parts.push(`glucose ${metrics.glucoseMgDl} mg/dL`);
+    if (metrics.weightKg) parts.push(`${metrics.weightKg} kg`);
+    
+    const metricsStr = parts.length > 0 ? ` (${parts.join(", ")})` : " (no metrics detected)";
+    lines.push(`- ${name}${metricsStr}`);
+  }
+  
+  lines.push("\nPlease provide:");
+  lines.push("1. A brief summary of the overall health trends");
+  lines.push("2. Any notable findings or patterns");
+  lines.push("3. 2-3 suggested questions to discuss with a doctor (framed positively, not as diagnoses)");
+  
+  return lines.join("\n");
+}
+
+export async function generateInsights(prompt, { apiKey, model = DEFAULT_MODEL } = {}) {
+  if (!apiKey) {
+    throw new Error("OpenAI API key required. Set OPENAI_API_KEY environment variable.");
+  }
+  
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 60_000);
+  
+  let response;
+  try {
+    response = await fetch(OPENAI_API_URL, {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${apiKey}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        model,
+        messages: [
+          { role: "system", content: "You are CheerBud, a friendly health assistant. Provide clear, actionable, non-alarming health insights. Never diagnose. Always suggest discussing with a healthcare provider." },
+          { role: "user", content: prompt }
+        ],
+        max_tokens: 800,
+        temperature: 0.7
+      }),
+      signal: controller.signal
+    });
+  } finally {
+    clearTimeout(timeout);
+  }
+  
+  if (!response.ok) {
+    const details = await response.text();
+    throw new Error(`LLM API error (${response.status}): ${details}`);
+  }
+  
+  const payload = await response.json();
+  const summary = payload.choices?.[0]?.message?.content || "";
+  
+  return {
+    summary,
+    model,
+    generatedAt: new Date().toISOString(),
+    tokensUsed: payload.usage?.total_tokens || 0
+  };
+}
+
+export async function generateAndStoreInsights(userData, { apiKey, model } = {}) {
+  const prompt = buildInsightsPrompt(userData);
+  const result = await generateInsights(prompt, { apiKey, model });
+  
+  return {
+    prompt,
+    ...result
+  };
+}
