@@ -13,6 +13,7 @@ import { createSessionStore } from "./auth/sessionStore.js";
 import { hashPin, verifyPin } from "./auth/pin.js";
 import { createRequireSession, createRequireAdmin } from "./auth/middleware.js";
 import { createRateLimiter } from "./auth/rateLimit.js";
+import { auditLog } from "./auth/auditLog.js";
 import { createDataStore } from "./store/dataStore.js";
 import { fetchGoogleFitSummary } from "./services/googleFitService.js";
 import { fetchAppleHealthSummary } from "./services/appleHealthService.js";
@@ -562,6 +563,8 @@ app.post("/api/auth/login", async (req, res) => {
   await store.clearFailedLogin(userId);
   const { sessionId } = await sessionStore.createSession(userId);
 
+  await auditLog({ type: "LOGIN_SUCCESS", userId: user.id });
+
   res.json({ sessionId, userId: user.id, name: user.name, isAdmin: user.isAdmin });
 });
 
@@ -622,6 +625,7 @@ app.post("/api/users", requireRateLimit(rateLimiters.createUser), async (req, re
   try {
     const pinHash = await hashPin(pin, PEPPER);
     const user = await store.createUser({ name, pinHash });
+    await auditLog({ type: "USER_CREATED", adminUserId: session.userId, targetUserId: user.id });
     res.status(201).json({ user });
   } catch (err) {
     if (err.message.includes("Maximum")) {
@@ -690,6 +694,7 @@ app.delete("/api/users/:id", requireRateLimit(rateLimiters.patchUser), async (re
 
   await sessionStore.invalidateUserSessions(targetId);
   await store.deleteUser(targetId);
+  await auditLog({ type: "USER_DELETED", adminUserId: session.userId, targetUserId: targetId });
   res.json({ ok: true });
 });
 
@@ -923,6 +928,7 @@ async function init() {
       console.log("[init] Migrating v1 data to v2 schema...");
       await store.migrateFromV1(oldData, "Me", "");
       console.log("[init] Migration complete. Please set up your profile.");
+      await auditLog({ type: "STARTUP_RECOVERY", action: "migrated_from_v1" });
     } else {
       console.log("[init] No users found — v2 schema ready, onboarding needed");
     }
