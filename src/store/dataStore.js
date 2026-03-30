@@ -94,7 +94,12 @@ function createDataStore({ storageDir = getDefaultStorageDir(), stateFileName = 
         try {
           const backupState = await readStateFile(backup.path);
           if (validateState(backupState)) {
-            await fs.writeFile(statePath, JSON.stringify(backupState, null, 2), "utf8");
+            const release = await lock.acquire();
+            try {
+              await writeState(backupState);
+            } finally {
+              await release();
+            }
             restored = true;
             break;
           }
@@ -108,11 +113,17 @@ function createDataStore({ storageDir = getDefaultStorageDir(), stateFileName = 
             createdAt: new Date().toISOString(),
             lastUpdatedAt: new Date().toISOString(),
             deviceId: crypto.randomUUID(),
+            migratedFromV1: false,
           },
           users: {},
           userData: {},
         };
-        await fs.writeFile(statePath, JSON.stringify(state, null, 2), "utf8");
+        const release = await lock.acquire();
+        try {
+          await writeState(state);
+        } finally {
+          await release();
+        }
       } else {
         state = await readStateFile(statePath);
       }
@@ -121,17 +132,24 @@ function createDataStore({ storageDir = getDefaultStorageDir(), stateFileName = 
     return state;
   }
 
+  async function writeState(state) {
+    const tmpPath = `${statePath}.tmp`;
+    await fs.writeFile(tmpPath, JSON.stringify(state, null, 2), "utf8");
+    const fd = await fs.open(tmpPath, "r+");
+    await fd.sync();
+    await fd.close();
+    await fs.rename(tmpPath, statePath);
+  }
+
   async function saveState(state) {
     const release = await lock.acquire();
     try {
-      await createBackup(state);
-      const tmpPath = `${statePath}.tmp`;
-      await fs.writeFile(tmpPath, JSON.stringify(state, null, 2), "utf8");
-      const fd = await fs.open(tmpPath, "r+");
-      await fd.sync();
-      await fd.close();
-      await fs.rename(tmpPath, statePath);
       state.metadata.lastUpdatedAt = new Date().toISOString();
+      try {
+        await createBackup(state);
+      } catch {
+      }
+      await writeState(state);
     } finally {
       await release();
     }
@@ -266,6 +284,9 @@ function createDataStore({ storageDir = getDefaultStorageDir(), stateFileName = 
   }
 
   async function updateIntegration(userId, name, payload) {
+    if (name !== "googleFit" && name !== "appleHealth") {
+      throw new Error("Invalid integration name");
+    }
     const state = await getState();
     if (!state.userData[userId]) {
       state.userData[userId] = {
@@ -291,11 +312,9 @@ function createDataStore({ storageDir = getDefaultStorageDir(), stateFileName = 
 
   async function migrateFromV1(v1State, defaultUserName, defaultPinHash) {
     const state = await getState();
-    if (Object.keys(state.users).length > 0) {
+    if (state.metadata.migratedFromV1) {
       const existingUser = Object.values(state.users)[0];
-      if (state.userData[existingUser.id]?.reports?.length > 0) {
-        return existingUser;
-      }
+      return existingUser;
     }
     const userId = crypto.randomUUID();
     const now = new Date().toISOString();
@@ -329,6 +348,7 @@ function createDataStore({ storageDir = getDefaultStorageDir(), stateFileName = 
         },
       },
     };
+    state.metadata.migratedFromV1 = true;
     await saveState(state);
     const { pinHash, ...pub } = user;
     return pub;
