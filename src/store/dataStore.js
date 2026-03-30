@@ -232,7 +232,7 @@ function createDataStore({ storageDir = getDefaultStorageDir(), stateFileName = 
     if (!user) return;
     user.failedAttempts = (user.failedAttempts || 0) + 1;
     if (user.failedAttempts >= 5) {
-      user.lockedUntil = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+      user.lockedUntil = new Date(Date.now() + 30_000).toISOString();
     }
     await saveState(state);
   }
