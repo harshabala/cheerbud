@@ -21,7 +21,6 @@ import {
   analyzeReportFile,
   buildLocalIntegrationFallback,
   buildReportInsights,
-  getReportFilePath,
   mergeTrendSeries
 } from "./services/reportAnalysisService.js";
 import { generateAndStoreInsights } from "./services/llmService.js";
@@ -29,9 +28,7 @@ import {
   detectICloudDrivePath, 
   getSyncPath, 
   syncState,
-  readRemoteState,
-  writeRemoteState,
-  saveConflict
+  readRemoteState
 } from "./services/syncService.js";
 
 dotenv.config();
@@ -56,6 +53,8 @@ await fs.mkdir(uploadsDir, { recursive: true });
 const store = createDataStore({ storageDir: configuredStorageDir });
 
 const SYNC_CONFIG_FILE = path.join(configuredStorageDir, "sync-config.json");
+const STATE_FILE = path.join(configuredStorageDir, "app-state.json");
+const SYNC_INTERVAL_MS = Number(process.env.CHEERBUD_SYNC_INTERVAL_MS || 5 * 60 * 1000);
 
 async function getSyncConfig() {
   try {
@@ -95,11 +94,101 @@ const app = express();
 const preferredPort = Number(process.env.PORT || 3000);
 
 let syncInterval = null;
+let initPromise = null;
 
 function stopSyncScheduler() {
   if (syncInterval) {
     clearInterval(syncInterval);
     syncInterval = null;
+  }
+}
+
+function isV2State(state) {
+  return Boolean(
+    state &&
+      typeof state === "object" &&
+      state.version === 2 &&
+      state.metadata &&
+      typeof state.metadata === "object" &&
+      state.users &&
+      typeof state.users === "object" &&
+      !Array.isArray(state.users) &&
+      state.userData &&
+      typeof state.userData === "object" &&
+      !Array.isArray(state.userData)
+  );
+}
+
+function isLegacyV1State(state) {
+  return Boolean(
+    state &&
+      typeof state === "object" &&
+      !Array.isArray(state) &&
+      (Array.isArray(state.reports) || state.integrations)
+  );
+}
+
+async function readRawStateFile() {
+  try {
+    return JSON.parse(await fs.readFile(STATE_FILE, "utf8"));
+  } catch (error) {
+    if (error?.code === "ENOENT" || error instanceof SyntaxError) {
+      return null;
+    }
+    throw error;
+  }
+}
+
+function sanitizeUsersForClient(users = {}) {
+  return Object.values(users).map(({ pinHash, ...publicUser }) => publicUser);
+}
+
+async function getSetupSnapshot() {
+  const rawState = await readRawStateFile();
+
+  if (isV2State(rawState)) {
+    return {
+      hasUsers: Object.keys(rawState.users).length > 0,
+      hasLegacyData: false,
+      users: sanitizeUsersForClient(rawState.users)
+    };
+  }
+
+  if (isLegacyV1State(rawState)) {
+    return {
+      hasUsers: false,
+      hasLegacyData: true,
+      users: []
+    };
+  }
+
+  return {
+    hasUsers: false,
+    hasLegacyData: false,
+    users: []
+  };
+}
+
+function buildReportPublicPath(userId, storedName) {
+  return `/uploads/${encodeURIComponent(userId)}/${encodeURIComponent(storedName)}`;
+}
+
+function normalizeReportForClient(userId, report) {
+  if (!report) return report;
+
+  return {
+    ...report,
+    path: report.storedName ? buildReportPublicPath(userId, report.storedName) : report.path || null
+  };
+}
+
+async function runSyncCycle(syncDir) {
+  const localState = await store.getState();
+  const localTimestamp = new Date(localState.metadata.lastUpdatedAt).getTime();
+  const result = await syncState({ localState, localTimestamp, syncDir });
+
+  if (result.action === "pulled") {
+    await store.saveState(result.state);
   }
 }
 
@@ -111,25 +200,73 @@ async function startSyncScheduler() {
   const syncDir = await getSyncPath({ syncProvider: config.provider });
   if (!syncDir) return;
 
-  syncInterval = setInterval(async () => {
-    try {
-      const localState = await store.getState();
-      const localTimestamp = new Date(localState.metadata.lastUpdatedAt).getTime();
-      await syncState({ localState, localTimestamp, syncDir });
-    } catch (err) {
+  await runSyncCycle(syncDir);
+
+  syncInterval = setInterval(() => {
+    void runSyncCycle(syncDir).catch((err) => {
       console.warn("[sync] Periodic sync failed:", err.message);
-    }
-  }, 5 * 60 * 1000);
+    });
+  }, SYNC_INTERVAL_MS);
 }
 
-app.use(express.json());
+async function ensureInitialized() {
+  if (!initPromise) {
+    initPromise = init().catch((error) => {
+      initPromise = null;
+      throw error;
+    });
+  }
+
+  await initPromise;
+}
+
+app.use(express.json({ limit: "2mb" }));
 app.use(express.urlencoded({ extended: true }));
+
+app.get("/api/setup/status", async (_req, res) => {
+  const snapshot = await getSetupSnapshot();
+  res.json({
+    hasUsers: snapshot.hasUsers,
+    hasLegacyData: snapshot.hasLegacyData
+  });
+});
+
+app.post("/api/setup/owner", requireRateLimit(rateLimiters.createUser), async (req, res) => {
+  const snapshot = await getSetupSnapshot();
+  if (snapshot.hasUsers) {
+    return res.status(409).json({ error: "Setup already completed" });
+  }
+
+  const { name, pin } = req.body || {};
+  if (!name || !pin) {
+    return res.status(400).json({ error: "name and pin required" });
+  }
+
+  const pinHash = await hashPin(pin, PEPPER);
+  const legacyState = snapshot.hasLegacyData ? await readRawStateFile() : null;
+  const user = legacyState
+    ? await store.migrateFromV1(legacyState, name, pinHash)
+    : await store.createUser({ name, pinHash });
+
+  await auditLog({
+    type: legacyState ? "OWNER_CREATED_FROM_LEGACY" : "OWNER_CREATED",
+    targetUserId: user.id
+  });
+
+  res.status(201).json({ user });
+});
+
+app.get("/api/auth/users", async (_req, res) => {
+  const snapshot = await getSetupSnapshot();
+  res.json({ users: snapshot.users });
+});
+
 app.use("/uploads", express.static(uploadsDir));
 app.use(express.static(publicDir));
 
 const storage = multer.diskStorage({
-  destination: (_req, _file, cb) => {
-    const userId = _req.headers["x-user-id"] || "default";
+  destination: (req, _file, cb) => {
+    const userId = req.userId || req.headers["x-user-id"] || "default";
     const dest = path.join(uploadsDir, userId);
     fs.mkdir(dest, { recursive: true })
       .then(() => cb(null, dest))
@@ -244,7 +381,7 @@ function buildDashboard(userId, state) {
       googleFit: sanitizeIntegrationForClient("googleFit", userData.integrations.googleFit),
       appleHealth: sanitizeIntegrationForClient("appleHealth", userData.integrations.appleHealth)
     },
-    reports: userData.reports.slice(0, 12),
+    reports: userData.reports.slice(0, 12).map((report) => normalizeReportForClient(userId, report)),
     insights: reportInsights
   };
 }
@@ -272,7 +409,9 @@ app.get("/api/reports", async (req, res) => {
   const userId = req.userId;
   const state = await store.getState();
   const userData = state.userData[userId];
-  res.json({ reports: userData ? userData.reports : [] });
+  res.json({
+    reports: userData ? userData.reports.map((report) => normalizeReportForClient(userId, report)) : []
+  });
 });
 
 app.post("/api/reports/upload", upload.single("report"), async (req, res) => {
@@ -284,7 +423,10 @@ app.post("/api/reports/upload", upload.single("report"), async (req, res) => {
   }
 
   const uploadedAt = new Date().toISOString();
-  const filePath = getReportFilePath({ uploadsDir, storedName: req.file.filename });
+  const filePath = req.file.path;
+
+  const aiSettings = await store.getUserAiSettings(userId);
+  const liteParseEnabled = aiSettings?.liteParseEnabled || false;
 
   let analysis = {
     extractedAt: uploadedAt,
@@ -300,7 +442,8 @@ app.post("/api/reports/upload", upload.single("report"), async (req, res) => {
       mimeType: req.file.mimetype,
       notes: req.body.notes || "",
       originalName: req.file.originalname,
-      uploadedAt
+      uploadedAt,
+      liteParseEnabled
     });
   } catch (error) {
     analysis.parseWarning = error.message;
@@ -314,7 +457,7 @@ app.post("/api/reports/upload", upload.single("report"), async (req, res) => {
     size: req.file.size,
     notes: req.body.notes || "",
     uploadedAt,
-    path: `/uploads/${req.file.filename}`,
+    path: buildReportPublicPath(userId, req.file.filename),
     analysis
   };
 
@@ -742,12 +885,13 @@ app.patch("/api/insights/settings", async (req, res) => {
   const session = await sessionStore.getSession(sessionId);
   if (!session) return res.status(401).json({ error: "Session expired" });
 
-  const { enabled, provider, apiKey } = req.body || {};
+  const { enabled, provider, apiKey, liteParseEnabled } = req.body || {};
 
   const updates = {};
   if (typeof enabled === "boolean") updates.enabled = enabled;
   if (provider) updates.provider = provider;
   if (apiKey) updates.apiKey = apiKey;
+  if (typeof liteParseEnabled === "boolean") updates.liteParseEnabled = liteParseEnabled;
 
   const settings = await store.updateUserAiSettings(session.userId, updates);
   res.json({ settings });
@@ -884,7 +1028,7 @@ app.post("/api/sync/trigger", requireRateLimit(rateLimiters.default), async (req
   });
 });
 
-app.get("/api/export", async (req, res) => {
+app.get("/api/export", requireRateLimit(rateLimiters.default), async (req, res) => {
   const sessionId = req.headers["x-session-id"];
   if (!sessionId) return res.status(401).json({ error: "Not authenticated" });
 
@@ -896,19 +1040,12 @@ app.get("/api/export", async (req, res) => {
 
   const state = await store.getState();
 
-  const exportState = {
-    ...state,
-    users: Object.fromEntries(
-      Object.entries(state.users).map(([id, u]) => [id, { ...u, pinHash: undefined }])
-    )
-  };
-
   await auditLog({ type: "EXPORT", adminUserId: session.userId });
 
-  res.json(exportState);
+  res.json(state);
 });
 
-app.post("/api/import", async (req, res) => {
+app.post("/api/import", requireRateLimit(rateLimiters.patchUser), async (req, res) => {
   const sessionId = req.headers["x-session-id"];
   if (!sessionId) return res.status(401).json({ error: "Not authenticated" });
 
@@ -923,8 +1060,15 @@ app.post("/api/import", async (req, res) => {
     return res.status(400).json({ error: "state object required" });
   }
 
-  if (!state.users || !state.userData || !state.version) {
+  if (!isV2State(state)) {
     return res.status(400).json({ error: "Invalid state format" });
+  }
+
+  const missingPinHashes = Object.values(state.users).some(
+    (user) => typeof user?.pinHash !== "string" || user.pinHash.length === 0
+  );
+  if (missingPinHashes) {
+    return res.status(400).json({ error: "Imported users must include pinHash values" });
   }
 
   await store.saveState(state);
@@ -963,35 +1107,24 @@ function listenOnPort({ port, host }) {
 }
 
 async function init() {
-  const state = await store.getState();
-  if (Object.keys(state.users).length > 0) return;
+  const snapshot = await getSetupSnapshot();
 
-  const oldStatePath = path.join(configuredStorageDir, "app-state.json");
-  try {
-    const oldData = JSON.parse(await fs.readFile(oldStatePath, "utf8"));
-    const hasV1Data = oldData && (
-      oldData.reports?.length > 0 ||
-      oldData.integrations?.googleFit?.connected ||
-      oldData.integrations?.appleHealth?.connected
-    );
-    if (hasV1Data) {
-      console.log("[init] Migrating v1 data to v2 schema...");
-      await store.migrateFromV1(oldData, "Me", "");
-      console.log("[init] Migration complete. Please set up your profile.");
-      await auditLog({ type: "STARTUP_RECOVERY", action: "migrated_from_v1" });
-    } else {
-      console.log("[init] No users found — v2 schema ready, onboarding needed");
-    }
-  } catch (error) {
-    if (error?.code === "ENOENT") {
-      console.log("[init] No users found — v2 schema ready, onboarding needed");
-    } else {
-      console.warn("[init] Unexpected error during init:", error?.message);
-    }
+  if (snapshot.hasLegacyData) {
+    console.log("[init] Legacy v1 data detected — complete owner setup to import it.");
+  } else if (!snapshot.hasUsers) {
+    console.log("[init] No users found — onboarding needed");
+  }
+
+  const syncConfig = await getSyncConfig();
+  if (syncConfig.enabled) {
+    await startSyncScheduler();
+  } else {
+    stopSyncScheduler();
   }
 }
 
 export async function startServer({ port = preferredPort, maxFallbacks = 20, host } = {}) {
+  await ensureInitialized();
   let currentPort = Number.isFinite(Number(port)) ? Number(port) : 3000;
   let attempts = 0;
 
@@ -1018,7 +1151,7 @@ export { app };
 const isDirectRun = process.argv[1] && path.resolve(process.argv[1]) === __filename;
 
 if (isDirectRun) {
-  init().then(() => startServer({ port: preferredPort })).catch((error) => {
+  startServer({ port: preferredPort }).catch((error) => {
     console.error(`Failed to start server: ${error.message}`);
     process.exit(1);
   });

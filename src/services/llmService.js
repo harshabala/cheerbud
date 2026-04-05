@@ -55,7 +55,8 @@ export function buildInsightsPrompt(userData) {
 
 export async function generateInsights(prompt, { apiKey, model, provider = "openai" } = {}) {
   if (!apiKey) {
-    throw new Error(`OpenAI API key required. Set OPENAI_API_KEY environment variable.`);
+    const providerName = provider === "gemini" ? "Gemini" : "OpenAI";
+    throw new Error(`${providerName} API key required. Set ${providerName.toUpperCase()}_API_KEY environment variable or enter your key in Settings.`);
   }
   
   if (provider === "gemini") {
