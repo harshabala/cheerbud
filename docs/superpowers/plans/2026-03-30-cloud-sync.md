@@ -30,7 +30,7 @@ src/
 
 - [ ] **Step 1: Install uuid**
 
-Run: `cd /Users/harshabalakrishnan/Documents/CheerBud && npm install uuid`
+Run: `cd <local-path> && npm install uuid`
 
 - [ ] **Step 2: Commit**
 

@@ -32,7 +32,7 @@ src/
 
 - [ ] **Step 1: Install bcrypt**
 
-Run: `cd /Users/harshabalakrishnan/Documents/CheerBud && npm install bcrypt`
+Run: `cd <local-path> && npm install bcrypt`
 
 - [ ] **Step 2: Commit**
 
