@@ -1,13 +1,14 @@
+import { handleLoginSuccess } from './login.js';
+
 let currentPin = "";
 let currentField = null;
 
 export function showOnboarding() {
   const screen = document.getElementById('onboardingScreen');
   const loginScreen = document.getElementById('loginScreen');
-  const mainContainer = document.querySelector('main.container');
   
   if (loginScreen) loginScreen.classList.add('hidden');
-  if (mainContainer) mainContainer.style.display = 'none';
+  if (typeof window.setAppShellVisible === 'function') window.setAppShellVisible(false);
   if (screen) screen.classList.remove('hidden');
   
   resetPin();
@@ -83,23 +84,29 @@ export function initOnboardingEvents() {
     if (errorEl) errorEl.classList.add('hidden');
     
     try {
-      const res = await fetch('/api/users', {
+      const res = await fetch('/api/setup/owner', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, pin })
       });
       
       const data = await res.json();
+      const createdUser = data?.user;
       
       if (!res.ok) {
         if (errorEl) { errorEl.textContent = data.error || 'Setup failed'; errorEl.classList.remove('hidden'); }
+        return;
+      }
+
+      if (!createdUser?.id) {
+        if (errorEl) { errorEl.textContent = 'Setup completed but no user was returned'; errorEl.classList.remove('hidden'); }
         return;
       }
       
       const loginRes = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: data.user.id, pin })
+        body: JSON.stringify({ userId: createdUser.id, pin })
       });
       
       const loginData = await loginRes.json();
@@ -113,15 +120,16 @@ export function initOnboardingEvents() {
         return;
       }
       
-      localStorage.setItem('sessionId', loginData.sessionId);
-      localStorage.setItem('userId', loginData.userId);
-      localStorage.setItem('userName', loginData.name);
-      localStorage.setItem('isAdmin', String(loginData.isAdmin));
-      
       hideOnboarding();
-      
-      if (typeof window.showDashboard === 'function') {
-        window.showDashboard();
+
+      handleLoginSuccess(loginData);
+
+      if (localStorage.getItem('sessionId') !== loginData.sessionId) {
+        localStorage.setItem('sessionId', loginData.sessionId);
+        localStorage.setItem('userId', loginData.userId);
+        localStorage.setItem('userName', loginData.name);
+        localStorage.setItem('isAdmin', String(loginData.isAdmin));
+        window.location.reload();
       }
     } catch (err) {
       if (errorEl) { errorEl.textContent = 'Setup failed. Please try again.'; errorEl.classList.remove('hidden'); }

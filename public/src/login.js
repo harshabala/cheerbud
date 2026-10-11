@@ -1,32 +1,120 @@
 let currentPin = "";
 let selectedUserId = null;
 let users = [];
+let onLoginSuccessHandler = () => {};
 
-export let onLoginSuccess = () => {};
 export let onSwitchUser = () => {};
 export let onAddUser = () => {};
 
+export function setLoginHandlers({ onLoginSuccess } = {}) {
+  if (typeof onLoginSuccess === 'function') {
+    onLoginSuccessHandler = onLoginSuccess;
+  }
+}
+
+export function handleLoginSuccess(data) {
+  onLoginSuccessHandler(data);
+}
+
+function hasStoredAdminSession() {
+  return Boolean(localStorage.getItem('sessionId') && localStorage.getItem('isAdmin') === 'true');
+}
+
+function parseUsersResponse(data) {
+  if (Array.isArray(data)) return data;
+  return data?.users || [];
+}
+
+function ensureLoginSubmitButton() {
+  const pinPad = document.getElementById('pinPad');
+  if (!pinPad || pinPad.querySelector('[data-action="submit-pin"]')) return;
+
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'btn-primary';
+  button.dataset.action = 'submit-pin';
+  button.textContent = 'Log In';
+  button.style.width = '100%';
+  button.style.marginTop = '14px';
+  button.addEventListener('click', () => {
+    void attemptLogin();
+  });
+
+  pinPad.appendChild(button);
+}
+
+function updateAddUserAffordance() {
+  const showAddUserBtn = document.getElementById('showAddUserBtn');
+  const addUserDivider = document.querySelector('.login-footer-divider');
+  const canAddUsers = hasStoredAdminSession();
+
+  if (showAddUserBtn) {
+    showAddUserBtn.classList.toggle('hidden', !canAddUsers);
+  }
+
+  if (addUserDivider) {
+    addUserDivider.classList.toggle('hidden', !canAddUsers);
+  }
+}
+
+async function loadPublicUsers() {
+  const res = await fetch('/api/auth/users');
+  if (!res.ok) return [];
+
+  const data = await res.json().catch(() => ({}));
+  return parseUsersResponse(data);
+}
+
+async function loadSetupStatus() {
+  const res = await fetch('/api/setup/status');
+  if (!res.ok) return null;
+  return res.json().catch(() => null);
+}
+
 export async function showLoginScreen() {
   const loginScreen = document.getElementById('loginScreen');
-  const mainContainer = document.querySelector('main.container');
+  const onboardingScreen = document.getElementById('onboardingScreen');
+  const userSelect = document.getElementById('userSelect');
+  const pinPad = document.getElementById('pinPad');
+  const addUserSection = document.getElementById('addUserSection');
+  const subtitle = document.querySelector('.login-subtitle');
   
-  if (mainContainer) mainContainer.style.display = 'none';
+  if (typeof window.setAppShellVisible === 'function') window.setAppShellVisible(false);
+  if (typeof window.setFocusedPanel === 'function') window.setFocusedPanel(null);
   if (loginScreen) loginScreen.classList.remove('hidden');
+  if (onboardingScreen) onboardingScreen.classList.add('hidden');
+  if (userSelect) {
+    userSelect.classList.add('hidden');
+    userSelect.innerHTML = '';
+  }
+  if (pinPad) pinPad.classList.remove('hidden');
+  if (addUserSection) addUserSection.classList.add('hidden');
+  if (subtitle) subtitle.textContent = 'Health Dashboard';
+  users = [];
+  selectedUserId = null;
+  ensureLoginSubmitButton();
   
   try {
-    const res = await fetch('/api/users');
-    if (res.ok) {
-      const data = await res.json();
-      users = data.users || [];
-    }
+    users = await loadPublicUsers();
   } catch {}
+
+  if (users.length === 0) {
+    try {
+      const setupStatus = await loadSetupStatus();
+      if (setupStatus && setupStatus.hasUsers === false) {
+        if (typeof window.showOnboarding === 'function') {
+          hideLoginScreen();
+          window.showOnboarding();
+          return;
+        }
+      }
+    } catch {}
+  }
 
   if (users.length > 0) {
     renderUserSelect();
-    const showUserListBtn = document.getElementById('showUserListBtn');
-    const showAddUserBtn = document.getElementById('showAddUserBtn');
-    if (showUserListBtn) showUserListBtn.classList.remove('hidden');
-    if (showAddUserBtn) showAddUserBtn.classList.remove('hidden');
+  } else {
+    updateAddUserAffordance();
   }
   
   resetPin();
@@ -44,28 +132,35 @@ function renderUserSelect() {
   
   if (!container || !pinPad) return;
   
+  selectedUserId = null;
   container.classList.remove('hidden');
   pinPad.classList.add('hidden');
-  
-  container.innerHTML = users.map(u => `
-    <button class="user-select-btn" data-user-id="${u.id}">
-      ${u.name}
-    </button>
-  `).join('');
-  
-  if (subtitle) subtitle.textContent = 'Health Dashboard';
-  
-  container.querySelectorAll('.user-select-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      selectedUserId = btn.dataset.userId;
-      container.querySelectorAll('.user-select-btn').forEach(b => b.classList.remove('selected'));
-      btn.classList.add('selected');
+
+  container.replaceChildren();
+  const fragment = document.createDocumentFragment();
+
+  users.forEach((user) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'user-select-btn';
+    button.dataset.userId = user.id;
+    button.textContent = user.name || 'Unknown';
+    button.addEventListener('click', () => {
+      selectedUserId = button.dataset.userId;
+      container.querySelectorAll('.user-select-btn').forEach((entry) => entry.classList.remove('selected'));
+      button.classList.add('selected');
       container.classList.add('hidden');
       pinPad.classList.remove('hidden');
-      if (subtitle) subtitle.textContent = users.find(u => u.id === selectedUserId)?.name || '';
+      if (subtitle) subtitle.textContent = users.find((entry) => entry.id === selectedUserId)?.name || '';
       resetPin();
     });
+    fragment.appendChild(button);
   });
+
+  container.appendChild(fragment);
+  
+  if (subtitle) subtitle.textContent = 'Health Dashboard';
+  updateAddUserAffordance();
 }
 
 function resetPin() {
@@ -137,7 +232,7 @@ export async function attemptLogin() {
       return;
     }
     
-    onLoginSuccess(data);
+    handleLoginSuccess(data);
   } catch (err) {
     if (errorEl) {
       errorEl.textContent = 'Connection error';
@@ -148,6 +243,8 @@ export async function attemptLogin() {
 }
 
 export function showAddUser() {
+  if (!hasStoredAdminSession()) return;
+
   const addSection = document.getElementById('addUserSection');
   const userSelect = document.getElementById('userSelect');
   const pinPad = document.getElementById('pinPad');
@@ -159,6 +256,7 @@ export function showAddUser() {
 export function hideAddUser() {
   const addSection = document.getElementById('addUserSection');
   if (addSection) addSection.classList.add('hidden');
+  updateAddUserAffordance();
   if (users.length > 0) renderUserSelect();
 }
 
@@ -176,6 +274,10 @@ export function initLoginEvents() {
     if (e.target.dataset.action === 'clear') {
       handleClear();
     }
+
+    if (e.target.dataset.action === 'submit-pin') {
+      void attemptLogin();
+    }
   });
   
   document.getElementById('showUserListBtn')?.addEventListener('click', () => {
@@ -191,6 +293,7 @@ export function initLoginEvents() {
   
   document.getElementById('showAddUserBtn')?.addEventListener('click', showAddUser);
   document.getElementById('cancelAddUser')?.addEventListener('click', hideAddUser);
+  updateAddUserAffordance();
   
   document.getElementById('addUserForm')?.addEventListener('submit', async e => {
     e.preventDefault();

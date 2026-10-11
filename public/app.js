@@ -22,6 +22,18 @@ function setSession(sessionId, userId, name, isAdmin) {
   localStorage.setItem('isAdmin', String(isAdmin));
 }
 
+function updateSessionProfile({ name, isAdmin } = {}) {
+  if (typeof name === "string") {
+    auth.name = name;
+    localStorage.setItem("userName", name);
+  }
+
+  if (typeof isAdmin === "boolean") {
+    auth.isAdmin = isAdmin;
+    localStorage.setItem("isAdmin", String(isAdmin));
+  }
+}
+
 function clearSession() {
   auth.sessionId = null;
   auth.userId = null;
@@ -79,6 +91,38 @@ function formatValue(value, suffix = "") {
   return `${value}${suffix}`;
 }
 
+function replaceWithMessage(container, message, tagName = "p") {
+  if (!container) return;
+  const node = document.createElement(tagName);
+  node.className = "small-text";
+  node.textContent = message;
+  container.replaceChildren(node);
+}
+
+function setAppShellVisible(visible) {
+  const shell = document.querySelector("main.container");
+  if (!shell) return;
+  shell.style.display = "";
+  shell.classList.toggle("app-shell-hidden", !visible);
+}
+
+function setFocusedPanel(panelId = null) {
+  document.querySelectorAll(".container > section").forEach((section) => {
+    const defaultHidden = section.dataset.defaultHidden === "true";
+    const visible = panelId ? section.id === panelId : !defaultHidden;
+    section.classList.toggle("flow-hidden", !visible);
+  });
+}
+
+function handleLoginSuccess(data) {
+  setSession(data.sessionId, data.userId, data.name, data.isAdmin);
+  hideLoginScreen();
+  document.getElementById("onboardingScreen")?.classList.add("hidden");
+  setAppShellVisible(true);
+  setFocusedPanel(null);
+  void showDashboard();
+}
+
 function renderCards(summary = {}) {
   if (!cardsNode) return;
 
@@ -96,40 +140,69 @@ function renderCards(summary = {}) {
     }
   ];
 
-  cardsNode.innerHTML = metrics
-    .map(
-      (item) => `
-        <article class="card">
-          <div class="metric-label">${item.label}</div>
-          <div class="metric-value">${item.value}</div>
-        </article>
-      `
-    )
-    .join("");
+  const fragment = document.createDocumentFragment();
+
+  metrics.forEach((item, index) => {
+    const article = document.createElement("article");
+    article.className = "card";
+    article.style.setProperty("--i", String(index));
+
+    const label = document.createElement("div");
+    label.className = "metric-label";
+    label.textContent = item.label;
+
+    const value = document.createElement("div");
+    value.className = "metric-value";
+    value.textContent = item.value;
+
+    article.append(label, value);
+    fragment.appendChild(article);
+  });
+
+  cardsNode.replaceChildren(fragment);
 }
 
 function renderTrend(trend = []) {
   if (!trendNode) return;
 
   if (!Array.isArray(trend) || trend.length === 0) {
-    trendNode.innerHTML = `<p class="small-text">No trend yet. Upload a report or run a sync.</p>`;
+    replaceWithMessage(trendNode, "No trend yet. Upload a report or run a sync.");
     return;
   }
 
   const maxValue = Math.max(...trend.map((item) => Number(item.steps || 0)), 1);
+  const fragment = document.createDocumentFragment();
 
-  trendNode.innerHTML = trend
-    .map((item) => {
-      const height = Math.max(8, Math.round((Number(item.steps || 0) / maxValue) * 130));
-      const dayLabel = new Date(item.date).toLocaleDateString(undefined, { weekday: "short" });
-      return `
-        <div class="trend-bar" title="${item.steps || 0} steps • ${item.calories || 0} cal">
-          <div class="trend-fill" style="height:${height}px"></div>
-          <div class="trend-label">${dayLabel}</div>
-        </div>
-      `;
-    })
-    .join("");
+  trend.forEach((item, index) => {
+    const height = Math.max(8, Math.round((Number(item.steps || 0) / maxValue) * 130));
+    const dayLabel = new Date(item.date).toLocaleDateString(undefined, { weekday: "short" });
+
+    const bar = document.createElement("div");
+    bar.className = "trend-bar";
+    bar.title = `${item.steps || 0} steps • ${item.calories || 0} cal`;
+
+    const fill = document.createElement("div");
+    fill.className = "trend-fill";
+    fill.style.setProperty("--i", String(index));
+    fill.dataset.height = String(height);
+
+    const label = document.createElement("div");
+    label.className = "trend-label";
+    label.textContent = dayLabel;
+
+    bar.append(fill, label);
+    fragment.appendChild(bar);
+  });
+
+  trendNode.replaceChildren(fragment);
+
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      trendNode.querySelectorAll('.trend-fill').forEach(el => {
+        el.style.height = `${el.dataset.height}px`;
+      });
+    });
+  });
 }
 
 function formatBytes(bytes) {
@@ -162,24 +235,48 @@ function renderReports(reports = []) {
   if (!reportNode) return;
 
   if (!reports.length) {
-    reportNode.innerHTML = `<li class="small-text">No reports uploaded yet.</li>`;
+    replaceWithMessage(reportNode, "No reports uploaded yet.", "li");
     return;
   }
 
-  reportNode.innerHTML = reports
-    .map(
-      (report) => `
-        <li class="report-item">
-          <div>
-            <strong>${report.originalName}</strong><br />
-            <span class="small-text">${new Date(report.uploadedAt).toLocaleString()} • ${formatBytes(report.size)}</span><br />
-            <span class="small-text">${summarizeExtractedMetrics(report)}</span>
-          </div>
-          <a href="${report.path}" target="_blank" rel="noreferrer">View</a>
-        </li>
-      `
-    )
-    .join("");
+  const fragment = document.createDocumentFragment();
+
+  reports.forEach((report) => {
+    const item = document.createElement("li");
+    item.className = "report-item";
+
+    const details = document.createElement("div");
+
+    const title = document.createElement("strong");
+    title.textContent = report.originalName || "Untitled report";
+
+    const meta = document.createElement("span");
+    meta.className = "small-text";
+    meta.textContent = `${new Date(report.uploadedAt).toLocaleString()} • ${formatBytes(report.size)}`;
+
+    const metrics = document.createElement("span");
+    metrics.className = "small-text";
+    metrics.textContent = summarizeExtractedMetrics(report);
+
+    details.append(
+      title,
+      document.createElement("br"),
+      meta,
+      document.createElement("br"),
+      metrics
+    );
+
+    const link = document.createElement("a");
+    link.target = "_blank";
+    link.rel = "noreferrer";
+    link.textContent = "View";
+    link.href = typeof report.path === "string" && report.path ? report.path : "#";
+
+    item.append(details, link);
+    fragment.appendChild(item);
+  });
+
+  reportNode.replaceChildren(fragment);
 }
 
 function renderIntegrationStatus(integrations = {}) {
@@ -216,7 +313,11 @@ function hydrateSyncForms(integrations = {}) {
 }
 
 async function showDashboard() {
-  renderHeader(auth.name, auth.isAdmin);
+  setAppShellVisible(true);
+  setFocusedPanel(null);
+  if (typeof window.renderHeader === "function") {
+    window.renderHeader(auth.name, auth.isAdmin);
+  }
   const data = await api("/api/dashboard");
   renderCards(data.summary);
   renderTrend(data.trend);
@@ -327,24 +428,26 @@ if (appleHealthForm) {
   });
 }
 
+window.api = api;
 window.showDashboard = showDashboard;
 window.showToast = showToast;
+window.handleLoginSuccess = handleLoginSuccess;
+window.setAppShellVisible = setAppShellVisible;
+window.setFocusedPanel = setFocusedPanel;
+window.updateSessionProfile = updateSessionProfile;
 
 async function initApp() {
-  const [loginModule, onboardingModule, headerModule] = await Promise.all([
+  const [loginModule, onboardingModule, headerModule, insightsModule] = await Promise.all([
     import('./src/login.js').catch(() => ({})),
     import('./src/onboarding.js').catch(() => ({})),
-    import('./src/header.js').catch(() => ({}))
+    import('./src/header.js').catch(() => ({})),
+    import('./src/insights.js').catch(() => ({}))
   ]);
 
   if (loginModule) {
     window.showLoginScreen = loginModule.showLoginScreen;
     loginModule.initLoginEvents();
-    loginModule.onLoginSuccess = (data) => {
-      setSession(data.sessionId, data.userId, data.name, data.isAdmin);
-      hideLoginScreen();
-      showDashboard();
-    };
+    loginModule.setLoginHandlers?.({ onLoginSuccess: handleLoginSuccess });
   }
 
   if (onboardingModule) {
@@ -357,12 +460,17 @@ async function initApp() {
     headerModule.initHeaderEvents();
   }
 
+  if (insightsModule) {
+    insightsModule.initInsightsEvents?.();
+  }
+
   try {
-    const res = await fetch('/api/users');
+    const res = await fetch('/api/setup/status');
     if (res.ok) {
-      const data = await res.json();
-      if (!data.users || data.users.length === 0) {
+      const data = await res.json().catch(() => ({}));
+      if (data.hasUsers === false) {
         if (typeof window.showOnboarding === 'function') {
+          setAppShellVisible(false);
           window.showOnboarding();
         }
         return;
@@ -382,7 +490,7 @@ async function initApp() {
         auth.userId = data.userId;
         auth.name = data.name;
         auth.isAdmin = data.isAdmin;
-        window.showDashboard();
+        handleLoginSuccess(data);
         return;
       }
     } catch {}

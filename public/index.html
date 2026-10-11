@@ -7,7 +7,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Manrope:wght@400;500;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="/styles.css" />
@@ -134,15 +134,15 @@
         </div>
       </header>
 
-      <section id="settingsPanel" class="panel settings-panel">
+      <section id="settingsPanel" class="panel settings-panel flow-hidden" data-default-hidden="true">
         <div class="manage-users-header">
           <h2>Manage Users</h2>
           <button id="closeSettingsBtn" class="btn-secondary">Close</button>
         </div>
         <div id="usersList" class="user-list"></div>
-        <p id="maxUsersNote" class="max-users-note" style="display:none;">Maximum of 6 users reached</p>
-        <div id="addUserInSettings" style="margin-top: 16px;">
-          <h3 style="font-family: Cinzel, serif; font-size: 1rem; margin-bottom: 10px;">Add Family Member</h3>
+        <p id="maxUsersNote" class="max-users-note flow-hidden">Maximum of 6 users reached</p>
+        <div id="addUserInSettings" class="settings-add-user">
+          <h3 style="font-family: 'Instrument Serif', serif; font-size: 1rem; margin-bottom: 10px;">Add Family Member</h3>
           <form id="settingsAddUserForm" class="form-stack">
             <label>
               Name
@@ -219,7 +219,7 @@
         <ul id="reportList" class="report-list"></ul>
       </section>
 
-      <section id="aiInsightsPanel" class="panel" style="display:none;">
+      <section id="aiInsightsPanel" class="panel flow-hidden" data-default-hidden="true">
         <div class="panel-title-row">
           <h2>AI Health Insights</h2>
           <div style="display:flex;gap:8px;align-items:center;">
@@ -230,14 +230,14 @@
         </div>
         
         <div id="insightsContent">
-          <div id="insightsEmpty" class="insights-empty">
+          <div id="insightsEmpty" class="insights-state insights-empty is-active">
             <p class="small-text">No insights generated yet. Click "Generate Insights" to get AI-powered health analysis.</p>
           </div>
-          <div id="insightsLoading" class="insights-loading" style="display:none;">
+          <div id="insightsLoading" class="insights-state insights-loading">
             <div class="spinner-large"></div>
             <p class="small-text">Generating insights...</p>
           </div>
-          <div id="insightsResult" class="insights-result" style="display:none;">
+          <div id="insightsResult" class="insights-state insights-result">
             <div id="insightsText" class="insights-text"></div>
             <p id="insightsMeta" class="small-text" style="margin-top:12px;color:var(--muted);"></p>
           </div>

@@ -85,6 +85,7 @@ export async function syncState({ localState, localTimestamp, syncDir }) {
     await writeRemoteState(syncDir, localState);
     return { action: "pushed", state: localState };
   } else if (remoteTime > localTimestamp) {
+    await saveConflict(syncDir, localState, localTimestamp, remoteTime);
     return { action: "pulled", state: remote.content };
   }
   return { action: "none", state: localState };

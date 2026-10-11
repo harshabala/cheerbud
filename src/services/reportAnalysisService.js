@@ -166,9 +166,9 @@ function extractMetricsFromLiteParseText(text, result) {
   };
 }
 
-async function tryLiteParse(filePath, mimeType) {
+async function tryLiteParse(filePath, mimeType, { liteParseEnabled } = {}) {
   if (mimeType !== "application/pdf") return null;
-  if (process.env.LITE_PARSE_ENABLED !== "true") return null;
+  if (!liteParseEnabled) return null;
 
   try {
     const parser = new LiteParse({ ocrEnabled: true });
@@ -210,7 +210,7 @@ function parseFallbackText({ notes = "", originalName = "" }) {
   return `${notes}\n${originalName}`.trim();
 }
 
-export async function analyzeReportFile({ filePath, mimeType, notes, originalName, uploadedAt }) {
+export async function analyzeReportFile({ filePath, mimeType, notes, originalName, uploadedAt, liteParseEnabled = false }) {
   const fallbackDate = normalizeDateString(uploadedAt) || new Date().toISOString().slice(0, 10);
   const analysis = {
     extractedAt: new Date().toISOString(),
@@ -222,7 +222,7 @@ export async function analyzeReportFile({ filePath, mimeType, notes, originalNam
     parserVersion: "2.0"
   };
 
-  const liteParseMetrics = await tryLiteParse(filePath, mimeType);
+  const liteParseMetrics = await tryLiteParse(filePath, mimeType, { liteParseEnabled });
   if (liteParseMetrics) {
     analysis.date = liteParseMetrics.date;
     analysis.metrics = liteParseMetrics.metrics;

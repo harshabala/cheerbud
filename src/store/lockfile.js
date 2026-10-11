@@ -1,28 +1,56 @@
-import { open } from "node:fs/promises";
+import { open, readFile, unlink } from "node:fs/promises";
+import { setTimeout as delay } from "node:timers/promises";
+import { randomUUID } from "node:crypto";
 
 export function createLockfile(lockPath) {
-  let lockFd = null;
-  let released = false;
-
-  async function release() {
-    if (released || lockFd === null) return;
-    released = true;
-    const fd = lockFd;
-    lockFd = null;
-    try {
-      await fd.close();
-    } catch {
-    }
-  }
+  const RETRY_DELAY_MS = 25;
 
   return {
     async acquire() {
-      if (lockFd !== null) return release;
+      while (true) {
+        try {
+          const fd = await open(lockPath, "wx");
+          const token = randomUUID();
+          const contents = `${token}\n`;
 
-      lockFd = await open(lockPath, "a");
-      released = false;
+          try {
+            await fd.writeFile(contents, "utf8");
+            await fd.sync();
+          } catch (err) {
+            await fd.close().catch(() => {});
+            await unlink(lockPath).catch(() => {});
+            throw err;
+          }
 
-      return release;
+          let released = false;
+
+          return async function release() {
+            if (released) return;
+            released = true;
+
+            try {
+              await fd.close();
+            } catch {
+            }
+
+            try {
+              const current = await readFile(lockPath, "utf8");
+              if (current === contents) {
+                await unlink(lockPath);
+              }
+            } catch (err) {
+              if (err?.code !== "ENOENT") {
+                throw err;
+              }
+            }
+          };
+        } catch (err) {
+          if (err?.code !== "EEXIST") {
+            throw err;
+          }
+          await delay(RETRY_DELAY_MS);
+        }
+      }
     },
   };
 }
