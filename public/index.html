@@ -54,9 +54,9 @@
                   <li>Create new Shortcut</li>
                   <li>Add <em>Find Health Samples</em> for Steps, Active Energy, Sleep (last 7 days)</li>
                   <li>Use <em>Get Dictionary</em> to build JSON with keys: <code>steps7d</code>, <code>calories7d</code>, <code>sleepAvgHours</code>, <code>trend</code></li>
-                  <li>Add <em>Get Contents of URL</em> → POST to <code>http://&lt;mac-ip&gt;:3000/api/integrations/apple-health/ingest</code></li>
+                  <li>Add <em>Get Contents of URL</em> &rarr; POST to <code>http://&lt;mac-ip&gt;:&lt;port&gt;/api/integrations/apple-health/ingest</code></li>
                   <li>Set header <code>Content-Type: application/json</code></li>
-                  <li>Optional: add <code>x-api-key</code> header if you set <code>APPLE_HEALTH_INGEST_KEY</code></li>
+                  <li>Optional: add <code>x-api-key</code> header matching the key in Settings below</li>
                   <li>Automate via <strong>Shortcuts Automations</strong> (e.g. daily at 8 AM)</li>
                 </ol>
               </details>
@@ -69,23 +69,43 @@
         <div>
           <h2>Upload Health Report</h2>
           <p class="small-text">Accepted formats: PDF, PNG, JPG, WEBP, HEIC</p>
-          <form id="uploadForm" class="form-stack" enctype="multipart/form-data">
-            <label>
-              Report File
-              <input type="file" name="report" accept=".pdf,image/*" required />
-            </label>
+          <div class="form-stack">
             <label>
               Notes
-              <textarea name="notes" rows="4" placeholder="Add report context"></textarea>
+              <textarea id="uploadNotes" rows="4" placeholder="Add report context"></textarea>
             </label>
-            <button class="btn-primary" type="submit">Upload Report</button>
-          </form>
+            <button id="uploadBtn" class="btn-primary">Choose File &amp; Upload</button>
+          </div>
         </div>
       </section>
 
       <section class="panel">
         <h2>Recent Reports</h2>
         <ul id="reportList" class="report-list"></ul>
+      </section>
+
+      <section class="panel">
+        <h2>Settings</h2>
+        <div id="settingsPanel" class="form-stack">
+          <label>
+            Google Client ID
+            <input type="text" id="settGoogleClientId" placeholder="your-client-id.apps.googleusercontent.com" />
+          </label>
+          <label>
+            Google Client Secret
+            <input type="password" id="settGoogleClientSecret" placeholder="GOCSPX-..." />
+          </label>
+          <label>
+            Apple Health Ingest Key
+            <input type="text" id="settAppleHealthKey" placeholder="Optional — leave blank to disable key check" />
+          </label>
+          <label>
+            Ingest Port
+            <input type="number" id="settIngestPort" value="3000" min="1024" max="65535" />
+          </label>
+          <button id="saveSettingsBtn" class="btn-primary">Save Settings</button>
+          <div id="settingsStatus" class="small-text"></div>
+        </div>
       </section>
     </main>
 

@@ -1,3 +1,6 @@
+const { invoke } = window.__TAURI__.core;
+const { open: openDialog } = window.__TAURI__.dialog;
+
 const cardsNode = document.getElementById("metricCards");
 const trendNode = document.getElementById("trendChart");
 const reportNode = document.getElementById("reportList");
@@ -12,37 +15,14 @@ function showToast(message, type = "success") {
   }, 2800);
 }
 
-// Check for OAuth redirect query params
-(function handleOAuthRedirect() {
-  const params = new URLSearchParams(window.location.search);
-  if (params.has("googleFitConnected")) {
-    showToast("Google Fit connected successfully");
-  } else if (params.has("googleFitError")) {
-    const error = params.get("googleFitError");
-    showToast(`Google Fit connection failed: ${error}`, "error");
-  }
-  if (params.has("googleFitConnected") || params.has("googleFitError")) {
-    window.history.replaceState({}, "", window.location.pathname);
-  }
-})();
-
-async function requestJson(url, options = {}) {
-  const response = await fetch(url, options);
-  const payload = await response.json();
-
-  if (!response.ok || payload.success === false) {
-    throw new Error(payload.error || "Request failed");
-  }
-
-  return payload.data;
-}
+// ── Rendering ────────────────────────────────────────────────────────
 
 function renderCards(summary) {
   const metrics = [
     { label: "Reports Uploaded", value: summary.reportsUploaded },
-    { label: "Steps (7 days)", value: summary.steps7d.toLocaleString() },
-    { label: "Calories (7 days)", value: summary.calories7d.toLocaleString() },
-    { label: "Avg Sleep (hrs)", value: Number(summary.sleepAvgHours || 0).toFixed(1) }
+    { label: "Steps (7 days)", value: (summary.steps7d || 0).toLocaleString() },
+    { label: "Calories (7 days)", value: (summary.calories7d || 0).toLocaleString() },
+    { label: "Avg Sleep (hrs)", value: Number(summary.sleepAvgHours || 0).toFixed(1) },
   ];
 
   cardsNode.innerHTML = metrics
@@ -99,14 +79,27 @@ function renderReports(reports = []) {
         <li class="report-item">
           <div>
             <strong>${report.originalName}</strong><br />
-            <span class="small-text">${new Date(report.uploadedAt).toLocaleString()} • ${formatBytes(report.size)}</span>
+            <span class="small-text">${new Date(report.uploadedAt).toLocaleString()} &bull; ${formatBytes(report.size)}</span>
           </div>
-          <a href="${report.path}" target="_blank" rel="noreferrer">View</a>
+          <button class="btn-secondary view-report-btn" data-name="${report.storedName}">View</button>
         </li>
       `
     )
     .join("");
+
+  // Attach view handlers
+  reportNode.querySelectorAll(".view-report-btn").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      try {
+        await invoke("open_report", { storedName: btn.dataset.name });
+      } catch (error) {
+        showToast(error, "error");
+      }
+    });
+  });
 }
+
+// ── Integrations ─────────────────────────────────────────────────────
 
 function renderGoogleFitSection(integrations) {
   const gf = integrations.googleFit;
@@ -123,26 +116,42 @@ function renderGoogleFitSection(integrations) {
 
     document.getElementById("googleFitSync").addEventListener("click", async () => {
       try {
-        await requestJson("/api/integrations/google-fit/sync", { method: "POST" });
+        await invoke("google_fit_sync");
         await loadDashboard();
         showToast("Google Fit synced");
       } catch (error) {
-        showToast(error.message, "error");
+        showToast(error, "error");
       }
     });
 
     document.getElementById("googleFitDisconnect").addEventListener("click", async () => {
       try {
-        await requestJson("/api/integrations/google-fit/disconnect", { method: "POST" });
+        await invoke("google_fit_disconnect");
         await loadDashboard();
         showToast("Google Fit disconnected");
       } catch (error) {
-        showToast(error.message, "error");
+        showToast(error, "error");
       }
     });
   } else {
     statusNode.textContent = "Not connected";
-    actionsNode.innerHTML = `<a href="/api/integrations/google-fit/auth" class="btn-primary" style="display:inline-block;text-decoration:none;text-align:center">Connect Google Fit</a>`;
+    actionsNode.innerHTML = `<button id="googleFitConnect" class="btn-primary">Connect Google Fit</button>`;
+
+    document.getElementById("googleFitConnect").addEventListener("click", async () => {
+      const btn = document.getElementById("googleFitConnect");
+      btn.disabled = true;
+      btn.textContent = "Waiting for browser...";
+      try {
+        await invoke("google_fit_auth");
+        await loadDashboard();
+        showToast("Google Fit connected successfully");
+      } catch (error) {
+        showToast(error, "error");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Connect Google Fit";
+      }
+    });
   }
 }
 
@@ -164,7 +173,7 @@ function renderIntegrationStatus(integrations) {
 
   const lines = [
     ["Google Fit", integrations.googleFit],
-    ["Apple Health", integrations.appleHealth]
+    ["Apple Health", integrations.appleHealth],
   ].map(([label, value]) => {
     const status = value?.connected ? "Connected" : "Not connected";
     const lastSync = value?.lastSync ? new Date(value.lastSync).toLocaleString() : "-";
@@ -174,8 +183,10 @@ function renderIntegrationStatus(integrations) {
   integrationStatusNode.textContent = lines.join(" | ");
 }
 
+// ── Dashboard ────────────────────────────────────────────────────────
+
 async function loadDashboard() {
-  const data = await requestJson("/api/dashboard");
+  const data = await invoke("get_dashboard");
   renderCards(data.summary);
   renderTrend(data.trend);
   renderReports(data.reports);
@@ -187,33 +198,73 @@ document.getElementById("refreshDashboard").addEventListener("click", async () =
     await loadDashboard();
     showToast("Dashboard refreshed");
   } catch (error) {
-    showToast(error.message, "error");
+    showToast(error, "error");
   }
 });
 
-document.getElementById("uploadForm").addEventListener("submit", async (event) => {
-  event.preventDefault();
+// ── Upload ───────────────────────────────────────────────────────────
 
-  const formData = new FormData(event.currentTarget);
-
+document.getElementById("uploadBtn").addEventListener("click", async () => {
   try {
-    const response = await fetch("/api/reports/upload", {
-      method: "POST",
-      body: formData,
+    const filePath = await openDialog({
+      filters: [
+        {
+          name: "Reports",
+          extensions: ["pdf", "png", "jpg", "jpeg", "webp", "heic", "heif"],
+        },
+      ],
     });
-    const payload = await response.json();
-    if (!response.ok || payload.success === false) {
-      throw new Error(payload.error || "Upload failed");
-    }
 
-    event.currentTarget.reset();
+    if (!filePath) return; // User cancelled
+
+    const notes = document.getElementById("uploadNotes").value;
+    await invoke("upload_report", { path: filePath, notes });
+    document.getElementById("uploadNotes").value = "";
     await loadDashboard();
     showToast("Report uploaded successfully");
   } catch (error) {
-    showToast(error.message, "error");
+    showToast(error, "error");
   }
 });
 
-loadDashboard().catch((error) => {
-  showToast(error.message, "error");
+// ── Settings ─────────────────────────────────────────────────────────
+
+async function loadSettings() {
+  try {
+    const config = await invoke("get_config");
+    document.getElementById("settGoogleClientId").value = config.googleClientId || "";
+    document.getElementById("settGoogleClientSecret").value = config.googleClientSecret || "";
+    document.getElementById("settAppleHealthKey").value = config.appleHealthIngestKey || "";
+    document.getElementById("settIngestPort").value = config.ingestPort || 3000;
+  } catch (error) {
+    console.error("Failed to load settings:", error);
+  }
+}
+
+document.getElementById("saveSettingsBtn").addEventListener("click", async () => {
+  const config = {
+    googleClientId: document.getElementById("settGoogleClientId").value.trim(),
+    googleClientSecret: document.getElementById("settGoogleClientSecret").value.trim(),
+    appleHealthIngestKey: document.getElementById("settAppleHealthKey").value.trim(),
+    ingestPort: parseInt(document.getElementById("settIngestPort").value, 10) || 3000,
+  };
+
+  try {
+    await invoke("save_config_cmd", { config });
+    document.getElementById("settingsStatus").textContent = "Settings saved.";
+    showToast("Settings saved");
+    setTimeout(() => {
+      document.getElementById("settingsStatus").textContent = "";
+    }, 3000);
+  } catch (error) {
+    showToast(error, "error");
+  }
 });
+
+// ── Init ─────────────────────────────────────────────────────────────
+
+loadDashboard().catch((error) => {
+  showToast(error, "error");
+});
+
+loadSettings();

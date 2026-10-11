@@ -1,30 +1,33 @@
 use std::fs;
 use std::path::Path;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use tauri::State;
 use uuid::Uuid;
 
+use crate::apple_health;
+use crate::config::{self, AppConfig};
+use crate::google_fit;
 use crate::store::{self, AppState, Report};
 
 const ALLOWED_EXTENSIONS: &[&str] = &["pdf", "png", "jpg", "jpeg", "webp", "heic", "heif"];
 const MAX_FILE_SIZE: u64 = 15 * 1024 * 1024; // 15 MB
 
 #[tauri::command]
-pub fn get_dashboard(state: State<'_, Mutex<AppState>>) -> Result<serde_json::Value, String> {
+pub fn get_dashboard(state: State<'_, Arc<Mutex<AppState>>>) -> Result<serde_json::Value, String> {
     let app_state = store::get_state(&state);
     let dashboard = store::build_dashboard(&app_state);
     serde_json::to_value(dashboard).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-pub fn get_reports(state: State<'_, Mutex<AppState>>) -> Result<serde_json::Value, String> {
+pub fn get_reports(state: State<'_, Arc<Mutex<AppState>>>) -> Result<serde_json::Value, String> {
     let app_state = store::get_state(&state);
     Ok(serde_json::json!({ "reports": app_state.reports }))
 }
 
 #[tauri::command]
 pub fn upload_report(
-    state: State<'_, Mutex<AppState>>,
+    state: State<'_, Arc<Mutex<AppState>>>,
     path: String,
     notes: String,
 ) -> Result<serde_json::Value, String> {
@@ -107,4 +110,125 @@ pub fn open_report(stored_name: String) -> Result<(), String> {
     }
 
     open::that(&file_path).map_err(|e| format!("Failed to open file: {e}"))
+}
+
+// ── Config commands ─────────────────────────────────────────────────
+
+#[tauri::command]
+pub fn get_config() -> Result<serde_json::Value, String> {
+    let config = config::load_or_create_config();
+    serde_json::to_value(config).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn save_config_cmd(config: AppConfig) -> Result<(), String> {
+    config::save_config(&config);
+    Ok(())
+}
+
+// ── Google Fit commands ─────────────────────────────────────────────
+
+#[tauri::command]
+pub async fn google_fit_auth(
+    state: State<'_, Arc<Mutex<AppState>>>,
+) -> Result<serde_json::Value, String> {
+    let config = config::load_or_create_config();
+    if config.google_client_id.is_empty() || config.google_client_secret.is_empty() {
+        return Err("Google client ID and secret must be configured first.".into());
+    }
+
+    let state_param = uuid::Uuid::new_v4().to_string();
+
+    // Run the OAuth listener in a blocking thread (it opens the browser and waits)
+    let client_id = config.google_client_id.clone();
+    let state_clone = state_param.clone();
+
+    let (code, redirect_uri) = tokio::task::spawn_blocking(move || {
+        google_fit::run_oauth_listener(&client_id, &state_clone)
+    })
+    .await
+    .map_err(|e| format!("OAuth listener task failed: {e}"))??;
+
+    // Exchange the code for tokens
+    let tokens = google_fit::exchange_auth_code(
+        &code,
+        &config.google_client_id,
+        &config.google_client_secret,
+        &redirect_uri,
+    )
+    .await?;
+
+    google_fit::save_tokens(&tokens);
+
+    // Update integration state
+    {
+        let mut app_state = state.lock().unwrap();
+        app_state.integrations.google_fit.connected = true;
+        store::save_state(&app_state);
+    }
+
+    Ok(serde_json::json!({ "connected": true }))
+}
+
+#[tauri::command]
+pub async fn google_fit_sync(
+    state: State<'_, Arc<Mutex<AppState>>>,
+) -> Result<serde_json::Value, String> {
+    let config = config::load_or_create_config();
+
+    let access_token = google_fit::get_valid_access_token(
+        &config.google_client_id,
+        &config.google_client_secret,
+    )
+    .await
+    .ok_or("Not connected to Google Fit. Please authenticate first.")?;
+
+    let summary = google_fit::fetch_fitness_summary(&access_token, 7).await?;
+
+    // Update integration state
+    {
+        let mut app_state = state.lock().unwrap();
+        app_state.integrations.google_fit.connected = true;
+        app_state.integrations.google_fit.last_sync =
+            Some(chrono::Utc::now().to_rfc3339());
+        app_state.integrations.google_fit.data = summary.clone();
+        store::save_state(&app_state);
+    }
+
+    Ok(summary)
+}
+
+#[tauri::command]
+pub fn google_fit_disconnect(
+    state: State<'_, Arc<Mutex<AppState>>>,
+) -> Result<(), String> {
+    google_fit::delete_tokens();
+
+    let mut app_state = state.lock().unwrap();
+    app_state.integrations.google_fit.connected = false;
+    app_state.integrations.google_fit.last_sync = None;
+    app_state.integrations.google_fit.data = serde_json::Value::Null;
+    store::save_state(&app_state);
+
+    Ok(())
+}
+
+// ── Apple Health commands ───────────────────────────────────────────
+
+#[tauri::command]
+pub fn apple_health_ingest(
+    state: State<'_, Arc<Mutex<AppState>>>,
+    data: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    let normalized = apple_health::validate_and_normalize(&data)
+        .map_err(|errs| errs.join("; "))?;
+
+    let mut app_state = state.lock().unwrap();
+    app_state.integrations.apple_health.connected = true;
+    app_state.integrations.apple_health.last_sync =
+        Some(chrono::Utc::now().to_rfc3339());
+    app_state.integrations.apple_health.data = normalized.clone();
+    store::save_state(&app_state);
+
+    Ok(normalized)
 }

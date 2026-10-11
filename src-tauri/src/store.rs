@@ -90,6 +90,11 @@ fn state_file_path() -> PathBuf {
 pub fn load_or_create_state() -> AppState {
     let path = state_file_path();
 
+    // If no state file exists, attempt migration from old Node.js data directory
+    if !path.exists() {
+        migrate_from_old_data_dir();
+    }
+
     if path.exists() {
         match fs::read_to_string(&path) {
             Ok(contents) => match serde_json::from_str(&contents) {
@@ -103,6 +108,74 @@ pub fn load_or_create_state() -> AppState {
     let state = AppState::default();
     save_state(&state);
     state
+}
+
+/// One-time migration from the old Node.js `data/` directory to `~/.cheerbud/`.
+fn migrate_from_old_data_dir() {
+    // Try known locations for old data
+    let candidates = vec![
+        // Relative to where the user likely ran the old app
+        dirs::home_dir().map(|h| h.join("code/CheerBud/data")),
+    ];
+
+    let old_dir = candidates
+        .into_iter()
+        .flatten()
+        .find(|p| p.join("app-state.json").exists());
+
+    let old_dir = match old_dir {
+        Some(d) => d,
+        None => return, // No old data found, skip migration silently
+    };
+
+    eprintln!("[CheerBud] Found old data directory at {:?}, migrating...", old_dir);
+
+    let new_dir = data_dir();
+    fs::create_dir_all(&new_dir).ok();
+
+    // 1. Copy app-state.json
+    let old_state = old_dir.join("app-state.json");
+    let new_state = new_dir.join("app-state.json");
+    if old_state.exists() {
+        match fs::read_to_string(&old_state) {
+            Ok(contents) => {
+                // Parse, update report paths, and save
+                if let Ok(mut state) = serde_json::from_str::<AppState>(&contents) {
+                    let new_uploads = new_dir.join("uploads");
+                    fs::create_dir_all(&new_uploads).ok();
+
+                    for report in &mut state.reports {
+                        let old_file = std::path::Path::new(&report.path);
+                        if old_file.exists() {
+                            let new_file = new_uploads.join(&report.stored_name);
+                            if fs::copy(old_file, &new_file).is_ok() {
+                                report.path = new_file.to_string_lossy().to_string();
+                            }
+                        }
+                    }
+
+                    save_state(&state);
+                    eprintln!("[CheerBud] Migrated app state with {} reports", state.reports.len());
+                } else {
+                    // Can't parse, just copy as-is
+                    fs::copy(&old_state, &new_state).ok();
+                    eprintln!("[CheerBud] Copied app-state.json (unparseable, raw copy)");
+                }
+            }
+            Err(e) => eprintln!("[CheerBud] Failed to read old state: {e}"),
+        }
+    }
+
+    // 2. Copy google-fit-tokens.json if exists
+    let old_tokens = old_dir.join("google-fit-tokens.json");
+    let new_tokens = new_dir.join("google-fit-tokens.json");
+    if old_tokens.exists() && !new_tokens.exists() {
+        if fs::copy(&old_tokens, &new_tokens).is_ok() {
+            eprintln!("[CheerBud] Migrated Google Fit tokens");
+        }
+    }
+
+    eprintln!("[CheerBud] Migration complete");
 }
 
 pub fn save_state(state: &AppState) {
