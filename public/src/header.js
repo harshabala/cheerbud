@@ -10,10 +10,31 @@ export function renderHeader(name, isAdmin) {
   }
 }
 
+function focusPanel(panelId = null) {
+  if (typeof window.setFocusedPanel === 'function') {
+    window.setFocusedPanel(panelId);
+  }
+}
+
+function revealModal(overlay) {
+  requestAnimationFrame(() => {
+    overlay.classList.add('is-visible');
+  });
+}
+
+function closeModal(overlay) {
+  if (!overlay) return;
+  overlay.classList.remove('is-visible');
+  const remove = () => overlay.remove();
+  overlay.addEventListener('transitionend', remove, { once: true });
+  setTimeout(remove, 260);
+}
+
 export function initHeaderEvents() {
   const dropdownBtn = document.getElementById('userDropdownBtn');
   const dropdownMenu = document.getElementById('userDropdownMenu');
   const logoutBtn = document.getElementById('logoutBtn');
+  const myProfileBtn = document.getElementById('myProfileBtn');
   const changePinBtn = document.getElementById('changePinBtn');
   const manageUsersBtn = document.getElementById('manageUsersBtn');
   const settingsPanel = document.getElementById('settingsPanel');
@@ -43,6 +64,11 @@ export function initHeaderEvents() {
     localStorage.removeItem('isAdmin');
     if (typeof window.showLoginScreen === 'function') window.showLoginScreen();
   });
+
+  myProfileBtn?.addEventListener('click', async () => {
+    dropdownMenu?.classList.remove('open');
+    await showProfileModal();
+  });
   
   changePinBtn?.addEventListener('click', () => {
     dropdownMenu?.classList.remove('open');
@@ -53,16 +79,17 @@ export function initHeaderEvents() {
     dropdownMenu?.classList.remove('open');
     await loadUsersPanel();
     settingsPanel?.classList.add('open');
-    document.querySelectorAll('.container > section').forEach(s => {
-      if (s.id !== 'settingsPanel') s.style.display = 'none';
-    });
+    focusPanel('settingsPanel');
+  });
+
+  aiSettingsBtn?.addEventListener('click', async () => {
+    dropdownMenu?.classList.remove('open');
+    await showAiSettingsModal();
   });
   
   closeSettingsBtn?.addEventListener('click', () => {
     settingsPanel?.classList.remove('open');
-    document.querySelectorAll('.container > section').forEach(s => {
-      s.style.display = '';
-    });
+    focusPanel(null);
   });
 
   syncStatusBtn?.addEventListener('click', async () => {
@@ -114,6 +141,107 @@ export function initHeaderEvents() {
   });
 }
 
+async function showProfileModal() {
+  const existing = document.querySelector('.modal-overlay');
+  if (existing) existing.remove();
+
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.innerHTML = `
+    <div class="modal-card" style="padding:28px;width:min(420px,90%);">
+      <h3 style="font-family:'Instrument Serif',serif;color:var(--primary);margin-bottom:12px;">My Profile</h3>
+      <p class="small-text" id="profileMeta" style="margin-bottom:16px;color:var(--muted);">Loading your details...</p>
+
+      <form id="profileForm" class="form-stack">
+        <label>
+          Display Name
+          <input type="text" id="profileNameInput" name="name" placeholder="Your name" maxlength="80" required />
+        </label>
+        <p class="small-text" style="color:var(--muted);margin-top:-2px;">
+          Change your PIN from the menu if you need to update account access.
+        </p>
+        <div style="display:flex;gap:8px;margin-top:8px;">
+          <button type="submit" id="saveProfileBtn" class="btn-primary" style="flex:1;">Save</button>
+          <button type="button" id="closeProfileModal" class="btn-secondary">Close</button>
+        </div>
+      </form>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+  revealModal(overlay);
+
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) closeModal(overlay);
+  });
+
+  document.getElementById('closeProfileModal')?.addEventListener('click', () => closeModal(overlay));
+
+  const nameInput = document.getElementById('profileNameInput');
+  const meta = document.getElementById('profileMeta');
+  const saveBtn = document.getElementById('saveProfileBtn');
+  let currentUser = null;
+
+  try {
+    const data = await api('/api/users/me');
+    currentUser = data.user || null;
+    if (nameInput) {
+      nameInput.value = currentUser?.name || '';
+      nameInput.focus();
+      nameInput.select();
+    }
+    if (meta) {
+      meta.textContent = currentUser?.isAdmin
+        ? 'Admin account'
+        : 'Family member account';
+    }
+  } catch (err) {
+    if (meta) meta.textContent = 'Could not load your account details.';
+    if (typeof window.showToast === 'function') window.showToast(err.message, 'error');
+  }
+
+  document.getElementById('profileForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const nextName = nameInput?.value.trim() || '';
+
+    if (!nextName) {
+      if (typeof window.showToast === 'function') window.showToast('Enter a display name', 'error');
+      return;
+    }
+
+    if (nextName === (currentUser?.name || '')) {
+      closeModal(overlay);
+      return;
+    }
+
+    if (saveBtn) {
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'Saving...';
+    }
+
+    try {
+      const data = await api('/api/users/me', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: nextName })
+      });
+      currentUser = data.user || currentUser;
+      window.updateSessionProfile?.({
+        name: currentUser?.name || nextName,
+        isAdmin: Boolean(currentUser?.isAdmin)
+      });
+      renderHeader(currentUser?.name || nextName, Boolean(currentUser?.isAdmin));
+      closeModal(overlay);
+      if (typeof window.showToast === 'function') window.showToast('Profile updated');
+    } catch (err) {
+      if (typeof window.showToast === 'function') window.showToast(err.message, 'error');
+      if (saveBtn) {
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'Save';
+      }
+    }
+  });
+}
+
 async function loadUsersPanel() {
   const list = document.getElementById('usersList');
   const maxNote = document.getElementById('maxUsersNote');
@@ -127,43 +255,80 @@ async function loadUsersPanel() {
     });
     const data = await res.json();
     const users = data.users || [];
+
+    list.replaceChildren();
+    const fragment = document.createDocumentFragment();
+    users.forEach((u) => fragment.appendChild(createUserListItem(u)));
+    list.appendChild(fragment);
     
-    list.innerHTML = users.map(u => `
-      <div class="user-list-item">
-        <div class="user-list-info">
-          <div class="user-avatar" style="width:32px;height:32px;font-size:0.85rem;">${u.name[0].toUpperCase()}</div>
-          <span class="user-list-name">${u.name}</span>
-          ${u.isAdmin ? '<span class="user-list-badge">Admin</span>' : ''}
-        </div>
-        <div class="user-list-actions">
-          ${!u.isAdmin ? `<button class="btn-danger" data-delete-user="${u.id}">Delete</button>` : ''}
-        </div>
-      </div>
-    `).join('');
-    
-    if (maxNote) maxNote.style.display = users.length >= 6 ? 'block' : 'none';
-    if (addForm) addForm.style.display = users.length >= 6 ? 'none' : 'block';
-    
-    list.querySelectorAll('[data-delete-user]').forEach(btn => {
-      btn.addEventListener('click', async () => {
-        const userId = btn.dataset.deleteUser;
-        if (!confirm('Delete this user and all their data?')) return;
-        
-        try {
-          await fetch(`/api/users/${userId}`, {
-            method: 'DELETE',
-            headers: { 'x-session-id': localStorage.getItem('sessionId') || '' }
-          });
-          await loadUsersPanel();
-          if (typeof window.showToast === 'function') window.showToast('User deleted');
-        } catch (err) {
-          if (typeof window.showToast === 'function') window.showToast('Delete failed', 'error');
-        }
-      });
-    });
+    if (maxNote) maxNote.classList.toggle('flow-hidden', users.length < 6);
+    if (addForm) addForm.classList.toggle('flow-hidden', users.length >= 6);
   } catch (err) {
-    list.innerHTML = '<p class="small-text">Failed to load users</p>';
+    list.replaceChildren();
+    const message = document.createElement('p');
+    message.className = 'small-text';
+    message.textContent = 'Failed to load users';
+    list.appendChild(message);
   }
+}
+
+function createUserListItem(user) {
+  const item = document.createElement('div');
+  item.className = 'user-list-item';
+
+  const info = document.createElement('div');
+  info.className = 'user-list-info';
+
+  const avatar = document.createElement('div');
+  avatar.className = 'user-avatar';
+  avatar.style.width = '32px';
+  avatar.style.height = '32px';
+  avatar.style.fontSize = '0.85rem';
+  const name = typeof user?.name === 'string' ? user.name.trim() : '';
+  avatar.textContent = name ? name[0].toUpperCase() : '?';
+
+  const nameLabel = document.createElement('span');
+  nameLabel.className = 'user-list-name';
+  nameLabel.textContent = name || 'Unknown';
+
+  info.append(avatar, nameLabel);
+
+  if (user?.isAdmin) {
+    const badge = document.createElement('span');
+    badge.className = 'user-list-badge';
+    badge.textContent = 'Admin';
+    info.appendChild(badge);
+  }
+
+  const actions = document.createElement('div');
+  actions.className = 'user-list-actions';
+
+  if (!user?.isAdmin) {
+    const deleteBtn = document.createElement('button');
+    deleteBtn.className = 'btn-danger';
+    deleteBtn.type = 'button';
+    deleteBtn.dataset.deleteUser = user?.id ?? '';
+    deleteBtn.textContent = 'Delete';
+    deleteBtn.addEventListener('click', async () => {
+      const userId = deleteBtn.dataset.deleteUser;
+      if (!confirm('Delete this user and all their data?')) return;
+
+      try {
+        await fetch(`/api/users/${encodeURIComponent(userId)}`, {
+          method: 'DELETE',
+          headers: { 'x-session-id': localStorage.getItem('sessionId') || '' }
+        });
+        await loadUsersPanel();
+        if (typeof window.showToast === 'function') window.showToast('User deleted');
+      } catch (err) {
+        if (typeof window.showToast === 'function') window.showToast('Delete failed', 'error');
+      }
+    });
+    actions.appendChild(deleteBtn);
+  }
+
+  item.append(info, actions);
+  return item;
 }
 
 function showChangePinDialog() {
@@ -173,8 +338,8 @@ function showChangePinDialog() {
   const overlay = document.createElement('div');
   overlay.className = 'modal-overlay';
   overlay.innerHTML = `
-    <div style="background:var(--bg-elev);border:1px solid var(--border);border-radius:14px;padding:24px;width:min(360px,90%);text-align:center;">
-      <h3 style="font-family:Cinzel,serif;color:var(--gold);margin-bottom:16px;">Change PIN</h3>
+    <div class="modal-card" style="padding:24px;width:min(360px,90%);text-align:center;">
+      <h3 style="font-family:'Instrument Serif',serif;color:var(--primary);margin-bottom:16px;">Change PIN</h3>
       <form id="changePinForm" class="form-stack">
         <label style="color:var(--muted);font-size:0.85rem;">Current PIN<input type="password" name="currentPin" maxlength="6" pattern="\\d{4,6}" required style="margin-top:4px;"/></label>
         <label style="color:var(--muted);font-size:0.85rem;">New PIN<input type="password" name="newPin" maxlength="6" pattern="\\d{4,6}" required style="margin-top:4px;"/></label>
@@ -186,12 +351,13 @@ function showChangePinDialog() {
     </div>
   `;
   document.body.appendChild(overlay);
+  revealModal(overlay);
   
   overlay.addEventListener('click', e => {
-    if (e.target === overlay) overlay.remove();
+    if (e.target === overlay) closeModal(overlay);
   });
   
-  document.getElementById('cancelPinChange')?.addEventListener('click', () => overlay.remove());
+  document.getElementById('cancelPinChange')?.addEventListener('click', () => closeModal(overlay));
   
   document.getElementById('changePinForm')?.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -217,7 +383,7 @@ function showChangePinDialog() {
         return;
       }
       
-      overlay.remove();
+      closeModal(overlay);
       if (typeof window.showToast === 'function') window.showToast('PIN changed successfully');
     } catch (err) {
       if (typeof window.showToast === 'function') window.showToast('Connection error', 'error');
@@ -232,12 +398,12 @@ async function showAiSettingsModal() {
   const overlay = document.createElement('div');
   overlay.className = 'modal-overlay';
   overlay.innerHTML = `
-    <div style="background:var(--bg-elev);border:1px solid var(--border);border-radius:14px;padding:28px;width:min(400px,90%);">
-      <h3 style="font-family:Cinzel,serif;color:var(--gold);margin-bottom:12px;">AI Health Insights</h3>
+    <div class="modal-card" style="padding:28px;width:min(440px,90%);">
+      <h3 style="font-family:'Instrument Serif',serif;color:var(--primary);margin-bottom:12px;">AI Health Insights</h3>
 
-      <div style="background:rgba(212,175,55,0.08);border:1px solid rgba(212,175,55,0.3);border-radius:10px;padding:14px;margin-bottom:16px;font-size:0.85rem;line-height:1.6;color:var(--muted);">
-        <strong style="color:var(--gold);">Your Privacy</strong><br>
-        When AI insights are enabled, your health data (steps, calories, sleep, and report summaries) is sent to OpenAI for analysis.
+      <div style="background:var(--primary-tint);border:1px solid rgba(45,90,71,0.12);border-radius:10px;padding:14px;margin-bottom:16px;font-size:0.85rem;line-height:1.6;color:var(--text-secondary);">
+        <strong style="color:var(--primary);">Your Privacy</strong><br>
+        When AI insights are enabled, your health data (steps, calories, sleep, and report summaries) is sent to the selected AI provider for analysis.
         Raw uploaded files are never sent. You can disable or delete insights at any time.
       </div>
 
@@ -252,12 +418,31 @@ async function showAiSettingsModal() {
         </label>
       </div>
 
-      <div id="apiKeySection" style="margin-bottom:16px;">
+      <div style="margin-bottom:14px;">
+        <label style="font-size:0.85rem;color:var(--muted);display:block;margin-bottom:6px;">AI Provider</label>
+        <select id="aiProviderSelect" style="width:100%;background:var(--bg);color:var(--text);border:1px solid var(--border-strong);border-radius:10px;padding:10px;font-size:0.9rem;">
+          <option value="openai">OpenAI (GPT-4o Mini)</option>
+          <option value="gemini">Google Gemini (2.0 Flash)</option>
+        </select>
+      </div>
+
+      <div id="apiKeySection" style="margin-bottom:14px;">
         <label style="font-size:0.85rem;color:var(--muted);display:block;margin-bottom:6px;">
-          OpenAI API Key (optional)
-          <span class="small-text" style="display:block;color:var(--gold-soft);">Use your own key for more requests</span>
+          API Key (optional)
+          <span class="small-text" style="display:block;color:var(--accent);">Use your own key for more requests</span>
         </label>
-        <input type="password" id="aiApiKeyInput" placeholder="sk-..." style="width:100%;background:#080808;color:var(--text);border:1px solid rgba(212,175,55,0.4);border-radius:10px;padding:10px;" />
+        <input type="password" id="aiApiKeyInput" placeholder="sk-... or your Gemini key" style="width:100%;background:var(--bg);color:var(--text);border:1px solid var(--border-strong);border-radius:10px;padding:10px;" />
+      </div>
+
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+        <div>
+          <div style="font-weight:600;">Enhanced PDF Parsing</div>
+          <div class="small-text" style="color:var(--muted);">Use liteparse for better report extraction</div>
+        </div>
+        <label class="toggle-switch">
+          <input type="checkbox" id="liteParseToggle">
+          <span class="toggle-slider"></span>
+        </label>
       </div>
 
       <div style="display:flex;gap:8px;">
@@ -267,32 +452,42 @@ async function showAiSettingsModal() {
     </div>
   `;
   document.body.appendChild(overlay);
+  revealModal(overlay);
 
   overlay.addEventListener('click', (e) => {
-    if (e.target === overlay) overlay.remove();
+    if (e.target === overlay) closeModal(overlay);
   });
 
-  document.getElementById('closeAiSettingsModal')?.addEventListener('click', () => overlay.remove());
+  document.getElementById('closeAiSettingsModal')?.addEventListener('click', () => closeModal(overlay));
 
   try {
     const data = await api('/api/insights/settings');
     document.getElementById('aiEnabledToggle').checked = data.settings?.enabled || false;
+    document.getElementById('aiProviderSelect').value = data.settings?.provider || 'openai';
     if (data.settings?.apiKey) {
       document.getElementById('aiApiKeyInput').value = data.settings.apiKey;
     }
+    document.getElementById('liteParseToggle').checked = data.settings?.liteParseEnabled || false;
   } catch {}
 
   document.getElementById('saveAiSettings')?.addEventListener('click', async () => {
     const enabled = document.getElementById('aiEnabledToggle').checked;
+    const provider = document.getElementById('aiProviderSelect').value;
     const apiKey = document.getElementById('aiApiKeyInput').value.trim();
+    const liteParseEnabled = document.getElementById('liteParseToggle').checked;
 
     try {
       await api('/api/insights/settings', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ enabled, ...(apiKey ? { apiKey } : {}) })
+        body: JSON.stringify({
+          enabled,
+          provider,
+          ...(apiKey ? { apiKey } : {}),
+          liteParseEnabled
+        })
       });
-      overlay.remove();
+      closeModal(overlay);
       if (typeof window.showToast === 'function') window.showToast('AI settings saved');
     } catch (err) {
       if (typeof window.showToast === 'function') window.showToast(err.message, 'error');
@@ -314,8 +509,8 @@ async function showSyncModal() {
   } catch {}
 
   overlay.innerHTML = `
-    <div style="background:var(--bg-elev);border:1px solid var(--border);border-radius:14px;padding:28px;width:min(400px,90%);">
-      <h3 style="font-family:Cinzel,serif;color:var(--gold);margin-bottom:12px;">Cloud Backup</h3>
+    <div class="modal-card" style="padding:28px;width:min(400px,90%);">
+      <h3 style="font-family:'Instrument Serif',serif;color:var(--primary);margin-bottom:12px;">Cloud Backup</h3>
 
       ${!status.iCloudAvailable ? `
         <div style="background:rgba(255,113,113,0.1);border:1px solid rgba(255,113,113,0.4);border-radius:10px;padding:12px;margin-bottom:16px;font-size:0.85rem;color:var(--danger);">
@@ -344,8 +539,8 @@ async function showSyncModal() {
         </button>
       `}
 
-      <div style="background:rgba(212,175,55,0.08);border:1px solid rgba(212,175,55,0.2);border-radius:10px;padding:12px;margin-top:8px;font-size:0.82rem;color:var(--muted);line-height:1.6;">
-        <strong style="color:var(--gold);">How it works</strong><br>
+      <div style="background:var(--primary-tint);border:1px solid rgba(45,90,71,0.12);border-radius:10px;padding:12px;margin-top:8px;font-size:0.82rem;color:var(--text-secondary);line-height:1.6;">
+        <strong style="color:var(--primary);">How it works</strong><br>
         Your data is stored in your personal iCloud Drive. Last-write-wins is used for conflicts, with overwritten data saved to a conflicts folder.
       </div>
 
@@ -353,12 +548,13 @@ async function showSyncModal() {
     </div>
   `;
   document.body.appendChild(overlay);
+  revealModal(overlay);
 
   overlay.addEventListener('click', (e) => {
-    if (e.target === overlay) overlay.remove();
+    if (e.target === overlay) closeModal(overlay);
   });
 
-  document.getElementById('closeSyncModal')?.addEventListener('click', () => overlay.remove());
+  document.getElementById('closeSyncModal')?.addEventListener('click', () => closeModal(overlay));
 
   document.getElementById('syncEnabledToggle')?.addEventListener('change', async (e) => {
     try {
@@ -368,7 +564,7 @@ async function showSyncModal() {
         body: JSON.stringify({ enabled: e.target.checked })
       });
       window.showToast(e.target.checked ? 'iCloud backup enabled' : 'iCloud backup disabled');
-      overlay.remove();
+      closeModal(overlay);
       await showSyncModal();
     } catch (err) {
       window.showToast(err.message, 'error');
@@ -383,7 +579,7 @@ async function showSyncModal() {
     try {
       await api('/api/sync/trigger', { method: 'POST' });
       window.showToast('Sync complete');
-      overlay.remove();
+      closeModal(overlay);
     } catch (err) {
       window.showToast(err.message, 'error');
       btn.disabled = false;

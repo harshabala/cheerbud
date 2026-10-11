@@ -27,6 +27,20 @@ function createDataStore({ storageDir = getDefaultStorageDir(), stateFileName = 
   const lock = createLockfile(lockPath);
   const MAX_BACKUPS = 5;
 
+  function buildEmptyState() {
+    return {
+      version: 2,
+      metadata: {
+        createdAt: new Date().toISOString(),
+        lastUpdatedAt: new Date().toISOString(),
+        deviceId: crypto.randomUUID(),
+        migratedFromV1: false,
+      },
+      users: {},
+      userData: {},
+    };
+  }
+
   async function ensureDir(dir) {
     await fs.mkdir(dir, { recursive: true });
   }
@@ -107,17 +121,7 @@ function createDataStore({ storageDir = getDefaultStorageDir(), stateFileName = 
         }
       }
       if (!restored) {
-        state = {
-          version: 2,
-          metadata: {
-            createdAt: new Date().toISOString(),
-            lastUpdatedAt: new Date().toISOString(),
-            deviceId: crypto.randomUUID(),
-            migratedFromV1: false,
-          },
-          users: {},
-          userData: {},
-        };
+        state = buildEmptyState();
         const release = await lock.acquire();
         try {
           await writeState(state);
@@ -333,7 +337,15 @@ function createDataStore({ storageDir = getDefaultStorageDir(), stateFileName = 
   }
 
   async function migrateFromV1(v1State, defaultUserName, defaultPinHash) {
-    const state = await getState();
+    let state = buildEmptyState();
+    try {
+      const existing = await readStateFile(statePath);
+      if (validateState(existing)) {
+        state = existing;
+      }
+    } catch {
+    }
+
     if (state.metadata.migratedFromV1) {
       const existingUser = Object.values(state.users)[0];
       return existingUser;
@@ -348,6 +360,7 @@ function createDataStore({ storageDir = getDefaultStorageDir(), stateFileName = 
       createdAt: now,
       failedAttempts: 0,
       lockedUntil: null,
+      aiSettings: { enabled: false },
     };
     state.users[userId] = user;
     const v1Reports = v1State.reports || [];

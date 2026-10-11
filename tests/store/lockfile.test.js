@@ -15,37 +15,54 @@ afterAll(async () => {
   await fs.rm(tmpDir, { recursive: true, force: true });
 });
 
+function delay(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 test("acquire and release lock", async () => {
   const { createLockfile } = await import("../../src/store/lockfile.js");
   const lock = createLockfile(join(tmpDir, "test.lock"));
 
   const release = await lock.acquire();
   expect(typeof release).toBe("function");
+  await release();
 
   const release2 = await lock.acquire();
+  expect(typeof release2).toBe("function");
   await release2();
-  await release();
 });
 
-test("concurrent acquire waits and succeeds", async () => {
+test("a second acquire on the same lockfile waits for release", async () => {
   const { createLockfile } = await import("../../src/store/lockfile.js");
   const lock = createLockfile(join(tmpDir, "concurrent.lock"));
 
-  const results = [];
+  const release = await lock.acquire();
+  const secondAcquire = lock.acquire();
 
-  const p1 = lock.acquire().then((r) => {
-    results.push("p1");
-    return r;
-  });
-  const p2 = lock.acquire().then((r) => {
-    results.push("p2");
-    return r;
-  });
+  const completedBeforeRelease = await Promise.race([secondAcquire.then(() => true), delay(50).then(() => false)]);
+  expect(completedBeforeRelease).toBe(false);
 
-  const [r1, r2] = await Promise.all([p1, p2]);
+  await release();
 
-  expect(results.sort()).toEqual(["p1", "p2"]);
+  const release2 = await secondAcquire;
+  expect(typeof release2).toBe("function");
+  await release2();
+});
 
-  await r1();
-  await r2();
+test("separate lockfile instances contend through the lock file", async () => {
+  const { createLockfile } = await import("../../src/store/lockfile.js");
+  const lock1 = createLockfile(join(tmpDir, "disk.lock"));
+  const lock2 = createLockfile(join(tmpDir, "disk.lock"));
+
+  const release1 = await lock1.acquire();
+  const secondAcquire = lock2.acquire();
+
+  const completedBeforeRelease = await Promise.race([secondAcquire.then(() => true), delay(50).then(() => false)]);
+  expect(completedBeforeRelease).toBe(false);
+
+  await release1();
+
+  const release2 = await secondAcquire;
+  expect(typeof release2).toBe("function");
+  await release2();
 });
