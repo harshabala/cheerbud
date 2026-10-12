@@ -1,6 +1,6 @@
 {
   "name": "cheerbud-healthapp",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "main": "electron/main.cjs",
@@ -12,21 +12,31 @@
     "desktop:dev": "electron .",
     "desktop:pack": "electron-builder --mac --dir",
     "desktop:dist": "electron-builder --mac",
-    "desktop:app": "bash package_app.sh"
+    "desktop:app": "bash package_app.sh",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "eslint .",
+    "check": "npm run lint && npm test",
+    "audit:prod": "npm audit --omit=dev --audit-level=high",
+    "backup": "node scripts/backup.mjs",
+    "restore": "node scripts/restore.mjs",
+    "preflight": "node scripts/preflight.mjs"
   },
   "dependencies": {
-    "@llamaindex/liteparse": "^1.4.2",
+    "@llamaindex/liteparse": "^2.15.1",
     "bcrypt": "^6.0.0",
     "dotenv": "^16.4.5",
     "express": "^4.21.2",
     "multer": "^2.1.1",
     "pdf-parse": "^1.1.1",
-    "tesseract.js": "^6.0.1",
-    "uuid": "^13.0.0"
+    "tesseract.js": "^6.0.1"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "electron": "^33.2.0",
     "electron-builder": "^25.1.8",
+    "eslint": "^9.39.5",
+    "globals": "^17.13.0",
     "nodemon": "^3.1.14",
     "vitest": "^4.1.2"
   },
@@ -51,5 +61,11 @@
         "zip"
       ]
     }
+  },
+  "overrides": {
+    "qs": "^6.16.0"
+  },
+  "engines": {
+    "node": ">=20.11"
   }
 }

@@ -22,7 +22,7 @@ function normalizeDateString(input) {
 function detectDate(text, fallbackDate) {
   const patterns = [
     /\b(20\d{2}-\d{1,2}-\d{1,2})\b/,
-    /\b(\d{1,2}[\/-]\d{1,2}[\/-]20\d{2})\b/,
+    /\b(\d{1,2}[/-]\d{1,2}[/-]20\d{2})\b/,
     /\b([A-Za-z]{3,9}\s+\d{1,2},\s*20\d{2})\b/
   ];
 
@@ -54,7 +54,7 @@ function pickMetricByPatterns(text, patterns, { min = 0, max = Number.MAX_SAFE_I
 }
 
 function detectBloodPressure(text) {
-  const match = text.match(/\b(?:blood\s*pressure\s*[:\-]?\s*)?(\d{2,3})\s*\/\s*(\d{2,3})\b/i);
+  const match = text.match(/\b(?:blood\s*pressure\s*[:-]?\s*)?(\d{2,3})\s*\/\s*(\d{2,3})\b/i);
   if (!match) return null;
 
   const systolic = toNumber(match[1]);

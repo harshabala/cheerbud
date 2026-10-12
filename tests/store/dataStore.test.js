@@ -123,7 +123,6 @@ describe("dataStore v2", () => {
     const user = await store.createUser({ name: "Test", pinHash: "hash" });
 
     const stateFile = join(tmpDir, "app-state.json");
-    const content = await fs.readFile(stateFile, "utf8");
     await fs.writeFile(stateFile, "corrupted json {{{");
 
     const recovered = await store.getState();

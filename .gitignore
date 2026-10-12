@@ -12,3 +12,18 @@ xcuserdata/
 data/app-state.json
 data/app-state.json.lock
 storage/logs/
+
+# Runtime state written when the server runs from the repo root (never commit)
+/app-state.json
+/app-state.json.lock
+/app-state.json.tmp
+/sync-config.json
+/backups/
+/logs/
+/storage/
+coverage/
+*.log
+.env.*
+!.env.example
+# macOS Finder duplicates ("name 2.js")
+* 2.*
