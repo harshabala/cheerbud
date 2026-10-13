@@ -4,8 +4,8 @@ A local-first health dashboard served by an Express backend and a vanilla JavaSc
 
 ## Features
 
-- Gold + black themed UI
-- Multi-user accounts: first-run owner setup, PIN login (4 to 6 digits, hashed with bcrypt), server-side sessions, rate limiting and an audit log
+- Warm editorial UI with keyboard and screen-reader support (self-hosted fonts, no third-party requests)
+- Multi-user accounts: first-run owner setup, PIN login (4 to 6 digits, peppered bcrypt), in-memory server-side sessions, escalating per-account lockout, per-IP and per-user rate limits and an audit log
 - API-driven dashboard data per user
 - Health report uploads (PDF and screenshots) with text extraction (`pdf-parse`, `tesseract.js`, optional `@llamaindex/liteparse`); reports can be renamed or deleted
 - Google Fit sync endpoint
@@ -86,27 +86,42 @@ Desktop storage location:
 
 ## Tests
 
-Vitest tests live in `tests/` (auth, store, LLM and sync services). There is no `test` script in `package.json`; run them with:
+Vitest tests live in `tests/` (auth, store, validation, security, scripts, server flows).
 
 ```bash
-npx vitest run
+npm test          # run once
+npm run lint      # ESLint
+npm run check     # lint + tests
+npm run audit:prod
 ```
 
 ## Environment variables
 
-Copy `.env.example` to `.env` (never commit `.env`). Names in `.env.example`: `PORT`, `GOOGLE_FIT_ACCESS_TOKEN`, `APPLE_HEALTH_BRIDGE_URL`, `APPLE_HEALTH_BRIDGE_KEY`. The source in `src/` reads a few more optional settings (storage paths, sync interval, LLM keys); see the code before deploying.
+Copy `.env.example` to `.env` (never commit `.env`). Every variable is documented in `.env.example`. The important ones: `CHEERBUD_PEPPER` (set a unique 32+ character secret before creating users), `CHEERBUD_STORAGE_DIR`, `CHEERBUD_HOST` (default `127.0.0.1`), `CHEERBUD_TRUST_PROXY`, `CHEERBUD_ALLOWED_HOSTS`. Run `npm run preflight` to check your configuration.
+
+## Production
+
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) (Docker, reverse proxy, backups, runbook), [SECURITY.md](SECURITY.md), [PRIVACY.md](PRIVACY.md), [ARCHITECTURE.md](ARCHITECTURE.md) and [CHANGELOG.md](CHANGELOG.md).
+
+```bash
+docker build -t cheerbud .
+docker run -d -p 3000:3000 -v cheerbud-data:/data -e CHEERBUD_PEPPER="$(openssl rand -hex 32)" cheerbud
+```
+
+Backups: `npm run backup` and `npm run restore -- <backup-dir>`.
 
 ## API endpoints
 
 Most `/api` routes require a logged-in session.
 
-- `GET /api/health` - health check
+- `GET /api/health` - liveness/readiness (version, uptime, storage and state checks; 503 when degraded)
 - `GET /api/setup/status`, `POST /api/setup/owner` - first-run owner setup
 - `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/session` - authentication
 - `GET/POST /api/users`, `GET/PATCH /api/users/me`, `PATCH/DELETE /api/users/:id` - user management
 - `GET /api/dashboard` - dashboard summary + trend + reports + integration status
 - `GET /api/reports` - list uploaded reports
-- `PATCH /api/reports/:id`, `DELETE /api/reports/:id` - update or delete a report
+- `GET /api/reports/:id/file` - download a report file (owner only; there is no public `/uploads`)
+- `PATCH /api/reports/:id`, `DELETE /api/reports/:id` - update notes or delete a report (and its file)
 - `GET/PATCH /api/insights/settings`, `POST /api/insights/generate`, `GET /api/insights/latest` - AI insights
 - `GET /api/sync/status`, `PATCH /api/sync/settings`, `POST /api/sync/trigger` - sync controls
 - `GET /api/export`, `POST /api/import` - data export and import
@@ -141,18 +156,23 @@ Expected JSON shape:
 
 ## Storage
 
-- Uploaded files: `uploads/`
-- App state JSON: `data/app-state.json` (git-tracked template with empty state; runtime state and logs should not be committed)
+All runtime data lives under the storage directory (`CHEERBUD_STORAGE_DIR`, default the repository root, `/data` in Docker, the Electron user-data folder on desktop) and is never committed:
+
+- `app-state.json` - users, reports, integrations (mode 0600), plus `backups/` (last 5 automatic copies)
+- `uploads/<userId>/` - uploaded report files
+- `logs/app.log` - audit log (rotated at 5 MB, 3 files kept)
 
 ## Project structure
 
 ```
 src/server.js        Express app and routes
 src/auth/            PIN hashing, sessions, rate limiting, audit log, middleware
+src/lib/             Logger (redacting), validators, security headers
 src/services/        Google Fit, Apple Health bridge, LLM insights, report analysis, sync
 src/store/           JSON data store with lockfile
 public/              Frontend (index.html, app.js, src/, styles.css)
-electron/main.cjs    Desktop shell
+electron/main.cjs    Desktop shell (sandboxed, navigation/permissions locked down)
+scripts/             backup, restore, preflight
 tests/               Vitest tests
 docs/superpowers/    Design specs and plans
 ```
