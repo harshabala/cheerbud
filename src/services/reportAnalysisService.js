@@ -1,6 +1,7 @@
 import path from "node:path";
 import { promises as fs } from "node:fs";
 import { LiteParse } from "@llamaindex/liteparse";
+import { logger } from "../lib/logger.js";
 
 function toNumber(value) {
   if (value === null || value === undefined) return null;
@@ -176,7 +177,7 @@ async function tryLiteParse(filePath, mimeType, { liteParseEnabled } = {}) {
     const text = result.text || "";
     return extractMetricsFromLiteParseText(text, result);
   } catch (err) {
-    console.warn("[liteparse] Failed:", err.message);
+    logger.warn("liteparse failed", { error: err.message });
     return null;
   }
 }
@@ -197,7 +198,11 @@ async function extractTextFromImage(filePath) {
     throw new Error("OCR worker not available.");
   }
 
-  const worker = await createWorker("eng");
+  // Without an errorHandler tesseract.js rethrows worker errors on the main thread, so one corrupt
+  // image would crash the whole server. The rejected recognize() promise already carries the error.
+  const worker = await createWorker("eng", 1, {
+    errorHandler: (error) => logger.warn("ocr worker error", { error: String(error?.message || error) })
+  });
   try {
     const result = await worker.recognize(filePath);
     return result?.data?.text || "";

@@ -266,11 +266,24 @@ function renderReports(reports = []) {
       metrics
     );
 
-    const link = document.createElement("a");
-    link.target = "_blank";
-    link.rel = "noreferrer";
+    // Report files require the session header, so fetch them and open the result as a blob.
+    const link = document.createElement("button");
+    link.type = "button";
+    link.className = "btn-link";
     link.textContent = "View";
-    link.href = typeof report.path === "string" && report.path ? report.path : "#";
+    link.setAttribute("aria-label", `View report ${report.originalName || ""}`.trim());
+    link.disabled = !(typeof report.path === "string" && report.path);
+    link.addEventListener("click", async () => {
+      try {
+        const res = await fetch(report.path, { headers: { "x-session-id": auth.sessionId || "" } });
+        if (!res.ok) throw new Error("Report file unavailable");
+        const url = URL.createObjectURL(await res.blob());
+        window.open(url, "_blank", "noopener");
+        setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      } catch (error) {
+        showToast(error.message || "Could not open report", "error");
+      }
+    });
 
     item.append(details, link);
     fragment.appendChild(item);

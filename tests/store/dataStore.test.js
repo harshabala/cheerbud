@@ -1,6 +1,9 @@
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { promises as fs } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { createDataStore } from "../../src/store/dataStore.js";
 import { expect, test, afterAll, beforeEach, describe } from "vitest";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -215,5 +218,69 @@ describe("dataStore v2", () => {
     expect(first.id).toBe(second.id);
     const state = await store.getState();
     expect(Object.keys(state.users)).toHaveLength(1);
+  });
+});
+
+describe("dataStore concurrency and lockout", () => {
+  test("concurrent mutations are serialized and none is lost", async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "cheerbud-conc-"));
+    try {
+      const store = createDataStore({ storageDir: dir });
+      const user = await store.createUser({ name: "A", pinHash: "$2b$12$x" });
+      await Promise.all(
+        Array.from({ length: 15 }, (_, i) => store.addReport(user.id, { id: `r${i}`, originalName: `f${i}.pdf` }))
+      );
+      const data = await store.getUserData(user.id);
+      expect(data.reports).toHaveLength(15);
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("lockout escalates with repeated failures and is capped", async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "cheerbud-lock-"));
+    try {
+      const store = createDataStore({ storageDir: dir });
+      const user = await store.createUser({ name: "A", pinHash: "$2b$12$x" });
+      const durations = [];
+      for (let i = 0; i < 14; i += 1) {
+        await store.recordFailedLogin(user.id);
+        const u = await store.getUserWithPin(user.id);
+        if (u.lockedUntil) durations.push(new Date(u.lockedUntil).getTime() - Date.now());
+      }
+      expect(durations[0]).toBeLessThanOrEqual(30_000);
+      expect(durations[1]).toBeGreaterThan(30_000);
+      expect(Math.max(...durations)).toBeLessThanOrEqual(15 * 60_000);
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("state and backup files are written owner-only", async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "cheerbud-perm-"));
+    try {
+      const store = createDataStore({ storageDir: dir });
+      await store.createUser({ name: "A", pinHash: "$2b$12$x" });
+      const mode = (await fs.stat(path.join(dir, "app-state.json"))).mode & 0o777;
+      expect(mode).toBe(0o600);
+      const backups = await fs.readdir(path.join(dir, "backups"));
+      const bmode = (await fs.stat(path.join(dir, "backups", backups[0]))).mode & 0o777;
+      expect(bmode).toBe(0o600);
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("saveState rejects malformed state instead of corrupting the file", async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "cheerbud-bad-"));
+    try {
+      const store = createDataStore({ storageDir: dir });
+      await store.createUser({ name: "A", pinHash: "$2b$12$x" });
+      await expect(store.saveState({ version: 9 })).rejects.toThrow("Invalid state shape");
+      const state = await store.getState();
+      expect(state.version).toBe(2);
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
   });
 });

@@ -1,20 +1,26 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
+import { logger, errorFields } from "../lib/logger.js";
 
-const LOG_FILE = path.join(process.cwd(), "storage", "logs", "app.log");
 const MAX_LOG_SIZE = 5 * 1024 * 1024; // 5MB
+const KEEP_ROTATED = 3;
 
-async function ensureLogDir() {
-  await fs.mkdir(path.dirname(LOG_FILE), { recursive: true });
+// Resolved per call so CHEERBUD_STORAGE_DIR can be set after import (Electron, tests).
+function logFile() {
+  const base = process.env.CHEERBUD_STORAGE_DIR
+    ? path.resolve(process.env.CHEERBUD_STORAGE_DIR)
+    : path.join(process.cwd(), "storage");
+  return path.join(base, "logs", "app.log");
 }
 
-async function rotateIfNeeded() {
+async function rotateIfNeeded(file) {
   try {
-    const stat = await fs.stat(LOG_FILE);
-    if (stat.size >= MAX_LOG_SIZE) {
-      const rotated = `${LOG_FILE}.1`;
-      await fs.rename(LOG_FILE, rotated);
+    const stat = await fs.stat(file);
+    if (stat.size < MAX_LOG_SIZE) return;
+    for (let i = KEEP_ROTATED - 1; i >= 1; i -= 1) {
+      await fs.rename(`${file}.${i}`, `${file}.${i + 1}`).catch(() => {});
     }
+    await fs.rename(file, `${file}.1`);
   } catch {
     // File doesn't exist yet — no rotation needed
   }
@@ -22,11 +28,12 @@ async function rotateIfNeeded() {
 
 export async function auditLog(event) {
   try {
-    await ensureLogDir();
-    await rotateIfNeeded();
+    const file = logFile();
+    await fs.mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
+    await rotateIfNeeded(file);
     const line = JSON.stringify({ ...event, timestamp: new Date().toISOString() }) + "\n";
-    await fs.appendFile(LOG_FILE, line, "utf8");
+    await fs.appendFile(file, line, { encoding: "utf8", mode: 0o600 });
   } catch (err) {
-    console.warn("[audit] Failed to write log:", err?.message);
+    logger.warn("audit log write failed", errorFields(err));
   }
 }

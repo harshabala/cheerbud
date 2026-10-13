@@ -44,5 +44,9 @@ export function createSessionStore({ sessionTtlMs = 30 * 60 * 1000, maxLifetimeM
     }
   }
 
-  return { createSession, getSession, invalidateSession, invalidateUserSessions };
+  async function invalidateAll() {
+    sessions.clear();
+  }
+
+  return { invalidateAll, createSession, getSession, invalidateSession, invalidateUserSessions };
 }

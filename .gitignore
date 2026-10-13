@@ -27,3 +27,4 @@ coverage/
 !.env.example
 # macOS Finder duplicates ("name 2.js")
 * 2.*
+test-tmp/
