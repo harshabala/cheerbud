@@ -196,6 +196,13 @@ function renderTrend(trend = []) {
 
   trendNode.replaceChildren(fragment);
 
+  const summaryNode = document.getElementById("trendSummary");
+  if (summaryNode) {
+    summaryNode.textContent = trend
+      .map((item) => `${new Date(item.date).toLocaleDateString(undefined, { weekday: "long" })}: ${item.steps || 0} steps, ${item.calories || 0} calories`)
+      .join(". ");
+  }
+
   requestAnimationFrame(() => {
     requestAnimationFrame(() => {
       trendNode.querySelectorAll('.trend-fill').forEach(el => {

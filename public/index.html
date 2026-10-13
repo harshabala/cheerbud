@@ -3,16 +3,20 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Private family health dashboard: reports, trends and optional AI insights." />
+    <meta name="color-scheme" content="light" />
     <title>CheerBud Health Dashboard</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
-      rel="stylesheet"
-    />
+    <!-- Fonts are self-hosted (@fontsource) so the page makes no third-party requests. -->
+    <link rel="stylesheet" href="/vendor/fonts/instrument-serif/latin-400.css" />
+    <link rel="stylesheet" href="/vendor/fonts/instrument-serif/latin-400-italic.css" />
+    <link rel="stylesheet" href="/vendor/fonts/plus-jakarta-sans/latin-400.css" />
+    <link rel="stylesheet" href="/vendor/fonts/plus-jakarta-sans/latin-500.css" />
+    <link rel="stylesheet" href="/vendor/fonts/plus-jakarta-sans/latin-600.css" />
+    <link rel="stylesheet" href="/vendor/fonts/plus-jakarta-sans/latin-700.css" />
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
+    <a class="skip-link" href="#main">Skip to dashboard</a>
     <div id="loginScreen" class="screen hidden">
       <div class="login-container">
         <div class="login-header">
@@ -20,32 +24,32 @@
           <p class="login-subtitle">Health Dashboard</p>
         </div>
         
-        <div id="loginError" class="login-error hidden"></div>
+        <div id="loginError" class="login-error hidden" role="alert"></div>
         
-        <div id="userSelect" class="user-select hidden"></div>
+        <div id="userSelect" class="user-select hidden" role="group" aria-label="Choose a user"></div>
         
-        <div id="pinPad" class="pin-pad">
-          <div class="pin-dots" id="pinDots">
-            <span class="pin-dot"></span>
-            <span class="pin-dot"></span>
-            <span class="pin-dot"></span>
-            <span class="pin-dot"></span>
-            <span class="pin-dot"></span>
-            <span class="pin-dot"></span>
+        <div id="pinPad" class="pin-pad" role="group" aria-label="PIN entry">
+          <div class="pin-dots" id="pinDots" role="img" aria-label="PIN digits entered: 0">
+            <span class="pin-dot" aria-hidden="true"></span>
+            <span class="pin-dot" aria-hidden="true"></span>
+            <span class="pin-dot" aria-hidden="true"></span>
+            <span class="pin-dot" aria-hidden="true"></span>
+            <span class="pin-dot" aria-hidden="true"></span>
+            <span class="pin-dot" aria-hidden="true"></span>
           </div>
           <div class="pin-numpad">
-            <button class="pin-btn" data-digit="1">1</button>
-            <button class="pin-btn" data-digit="2">2</button>
-            <button class="pin-btn" data-digit="3">3</button>
-            <button class="pin-btn" data-digit="4">4</button>
-            <button class="pin-btn" data-digit="5">5</button>
-            <button class="pin-btn" data-digit="6">6</button>
-            <button class="pin-btn" data-digit="7">7</button>
-            <button class="pin-btn" data-digit="8">8</button>
-            <button class="pin-btn" data-digit="9">9</button>
-            <button class="pin-btn pin-btn-clear" data-action="clear">C</button>
-            <button class="pin-btn" data-digit="0">0</button>
-            <button class="pin-btn pin-btn-backspace" data-action="backspace">⌫</button>
+            <button type="button" class="pin-btn" data-digit="1">1</button>
+            <button type="button" class="pin-btn" data-digit="2">2</button>
+            <button type="button" class="pin-btn" data-digit="3">3</button>
+            <button type="button" class="pin-btn" data-digit="4">4</button>
+            <button type="button" class="pin-btn" data-digit="5">5</button>
+            <button type="button" class="pin-btn" data-digit="6">6</button>
+            <button type="button" class="pin-btn" data-digit="7">7</button>
+            <button type="button" class="pin-btn" data-digit="8">8</button>
+            <button type="button" class="pin-btn" data-digit="9">9</button>
+            <button type="button" class="pin-btn pin-btn-clear" data-action="clear" aria-label="Clear PIN">C</button>
+            <button type="button" class="pin-btn" data-digit="0">0</button>
+            <button type="button" class="pin-btn pin-btn-backspace" data-action="backspace" aria-label="Delete last digit"><span aria-hidden="true">⌫</span></button>
           </div>
         </div>
         
@@ -60,11 +64,11 @@
           <form id="addUserForm" class="form-stack">
             <label>
               Name
-              <input type="text" name="name" placeholder="Their name" required />
+              <input type="text" name="name" placeholder="Their name" maxlength="50" autocomplete="off" required />
             </label>
             <label>
               PIN (4-6 digits)
-              <input type="password" name="pin" placeholder="4-6 digits" maxlength="6" pattern="\d{4,6}" required />
+              <input type="password" name="pin" placeholder="4-6 digits" maxlength="6" pattern="\d{4,6}" inputmode="numeric" autocomplete="new-password" required />
             </label>
             <button type="submit" class="btn-primary">Create User</button>
           </form>
@@ -79,20 +83,20 @@
           <h1 class="onboarding-title">Welcome to CheerBud</h1>
           <p class="onboarding-subtitle">Set up your profile to get started</p>
           
-          <div id="onboardingError" class="login-error hidden"></div>
+          <div id="onboardingError" class="login-error hidden" role="alert"></div>
           
           <form id="onboardingForm" class="onboarding-form">
             <label>
               Your Name
-              <input type="text" name="name" placeholder="Enter your name" required />
+              <input type="text" name="name" placeholder="Enter your name" maxlength="50" autocomplete="name" required />
             </label>
             <label>
               Create a PIN (4-6 digits)
-              <input type="password" name="pin" placeholder="4-6 digit PIN" maxlength="6" pattern="\d{4,6}" required />
+              <input type="password" name="pin" placeholder="4-6 digit PIN" maxlength="6" pattern="\d{4,6}" inputmode="numeric" autocomplete="new-password" required />
             </label>
             <label>
               Confirm PIN
-              <input type="password" name="pinConfirm" placeholder="Confirm your PIN" maxlength="6" pattern="\d{4,6}" required />
+              <input type="password" name="pinConfirm" placeholder="Confirm your PIN" maxlength="6" pattern="\d{4,6}" inputmode="numeric" autocomplete="new-password" required />
             </label>
             <button type="submit" class="btn-primary" style="width: 100%; margin-top: 8px;">
               Get Started
@@ -102,69 +106,70 @@
       </div>
     </div>
 
-    <div class="bg-pattern"></div>
-    <main class="container">
+    <div class="bg-pattern" aria-hidden="true"></div>
+    <main class="container" id="main" tabindex="-1">
       <header class="dashboard-header">
         <div class="user-info">
-          <div class="user-avatar" id="userAvatar">M</div>
+          <div class="user-avatar" id="userAvatar" aria-hidden="true">M</div>
           <div>
             <div class="user-name" id="userName">Me</div>
           </div>
         </div>
         <div class="user-dropdown">
-          <button class="user-dropdown-btn" id="userDropdownBtn">
+          <button type="button" class="user-dropdown-btn" id="userDropdownBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="userDropdownMenu">
             Menu
-            <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true" focusable="false">
               <path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
             </svg>
           </button>
-          <div class="user-dropdown-menu" id="userDropdownMenu">
-            <button class="dropdown-item" id="myProfileBtn">My Profile</button>
-            <button class="dropdown-item" id="changePinBtn">Change PIN</button>
-            <div class="dropdown-divider"></div>
-            <button class="dropdown-item" id="aiInsightsBtn">AI Insights</button>
-            <button class="dropdown-item" id="aiSettingsBtn">AI Settings</button>
-            <button class="dropdown-item" id="syncStatusBtn">
+          <div class="user-dropdown-menu" id="userDropdownMenu" role="menu" aria-label="Account menu">
+            <button type="button" role="menuitem" class="dropdown-item" id="myProfileBtn">My Profile</button>
+            <button type="button" role="menuitem" class="dropdown-item" id="changePinBtn">Change PIN</button>
+            <div class="dropdown-divider" role="separator"></div>
+            <button type="button" role="menuitem" class="dropdown-item" id="aiInsightsBtn">AI Insights</button>
+            <button type="button" role="menuitem" class="dropdown-item" id="aiSettingsBtn">AI Settings</button>
+            <button type="button" role="menuitem" class="dropdown-item" id="syncStatusBtn">
               <span>Cloud Backup</span>
             </button>
-            <button class="dropdown-item" id="manageUsersBtn" style="display:none;">Manage Users</button>
-            <div class="dropdown-divider"></div>
-            <button class="dropdown-item" id="logoutBtn">Switch User</button>
+            <button type="button" role="menuitem" class="dropdown-item" id="manageUsersBtn" style="display:none;">Manage Users</button>
+            <div class="dropdown-divider" role="separator"></div>
+            <button type="button" role="menuitem" class="dropdown-item" id="logoutBtn">Switch User</button>
           </div>
         </div>
       </header>
 
-      <section id="settingsPanel" class="panel settings-panel flow-hidden" data-default-hidden="true">
+      <section id="settingsPanel" class="panel settings-panel flow-hidden" data-default-hidden="true" aria-labelledby="manageUsersTitle">
         <div class="manage-users-header">
-          <h2>Manage Users</h2>
+          <h2 id="manageUsersTitle">Manage Users</h2>
           <button id="closeSettingsBtn" class="btn-secondary">Close</button>
         </div>
         <div id="usersList" class="user-list"></div>
         <p id="maxUsersNote" class="max-users-note flow-hidden">Maximum of 6 users reached</p>
         <div id="addUserInSettings" class="settings-add-user">
-          <h3 style="font-family: 'Instrument Serif', serif; font-size: 1rem; margin-bottom: 10px;">Add Family Member</h3>
+          <h3 class="settings-add-heading">Add Family Member</h3>
           <form id="settingsAddUserForm" class="form-stack">
             <label>
               Name
-              <input type="text" name="name" placeholder="Their name" required />
+              <input type="text" name="name" placeholder="Their name" maxlength="50" autocomplete="off" required />
             </label>
             <label>
               PIN (4-6 digits)
-              <input type="password" name="pin" placeholder="4-6 digits" maxlength="6" pattern="\d{4,6}" required />
+              <input type="password" name="pin" placeholder="4-6 digits" maxlength="6" pattern="\d{4,6}" inputmode="numeric" autocomplete="new-password" required />
             </label>
             <button type="submit" class="btn-primary">Create User</button>
           </form>
         </div>
       </section>
 
-      <section class="cards" id="metricCards"></section>
+      <section class="cards" id="metricCards" aria-label="Health summary"></section>
 
-      <section class="panel">
+      <section class="panel" aria-labelledby="trendTitle">
         <div class="panel-title-row">
-          <h2>7-Day Activity Trend</h2>
+          <h2 id="trendTitle">7-Day Activity Trend</h2>
           <button id="refreshDashboard" class="btn-secondary">Refresh</button>
         </div>
-        <div id="trendChart" class="trend-chart"></div>
+        <div id="trendChart" class="trend-chart" role="img" aria-label="Bar chart of daily steps for the last 14 days"></div>
+        <p id="trendSummary" class="sr-only" aria-live="polite"></p>
       </section>
 
       <section class="panel two-col">
@@ -176,7 +181,7 @@
             <h3>Google Fit Sync</h3>
             <label>
               Access Token
-              <input type="password" name="accessToken" placeholder="ya29..." />
+              <input type="password" name="accessToken" placeholder="ya29..." autocomplete="off" />
             </label>
             <button class="btn-primary" type="submit">Sync Google Fit</button>
           </form>
@@ -189,12 +194,12 @@
             </label>
             <label>
               API Key (optional)
-              <input type="password" name="apiKey" placeholder="Optional key" />
+              <input type="password" name="apiKey" placeholder="Optional key" autocomplete="off" />
             </label>
             <button class="btn-primary" type="submit">Sync Apple Health</button>
           </form>
 
-          <div id="integrationStatus" class="small-text"></div>
+          <div id="integrationStatus" class="small-text" role="status" aria-live="polite"></div>
         </div>
 
         <div>
@@ -219,17 +224,17 @@
         <ul id="reportList" class="report-list"></ul>
       </section>
 
-      <section id="aiInsightsPanel" class="panel flow-hidden" data-default-hidden="true">
+      <section id="aiInsightsPanel" class="panel flow-hidden" data-default-hidden="true" aria-labelledby="aiTitle">
         <div class="panel-title-row">
-          <h2>AI Health Insights</h2>
-          <div style="display:flex;gap:8px;align-items:center;">
+          <h2 id="aiTitle">AI Health Insights</h2>
+          <div class="inline-actions">
             <span id="insightsToggleStatus" class="small-text"></span>
             <button id="closeAiPanel" class="btn-secondary">Close</button>
             <button id="generateInsightsBtn" class="btn-primary">Generate Insights</button>
           </div>
         </div>
         
-        <div id="insightsContent">
+        <div id="insightsContent" aria-live="polite" aria-busy="false">
           <div id="insightsEmpty" class="insights-state insights-empty is-active">
             <p class="small-text">No insights generated yet. Click "Generate Insights" to get AI-powered health analysis.</p>
           </div>
@@ -239,13 +244,13 @@
           </div>
           <div id="insightsResult" class="insights-state insights-result">
             <div id="insightsText" class="insights-text"></div>
-            <p id="insightsMeta" class="small-text" style="margin-top:12px;color:var(--muted);"></p>
+            <p id="insightsMeta" class="small-text insights-meta"></p>
           </div>
         </div>
       </section>
     </main>
 
-    <div id="toast" class="toast hidden"></div>
+    <div id="toast" class="toast hidden" role="status" aria-live="polite" aria-atomic="true"></div>
     <script src="/app.js" defer></script>
   </body>
 </html>

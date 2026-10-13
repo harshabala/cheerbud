@@ -16,16 +16,66 @@ function focusPanel(panelId = null) {
   }
 }
 
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+let modalOpener = null;
+
+// Gives a modal dialog semantics, moves focus into it, traps Tab and closes on Escape.
+function enhanceModal(overlay) {
+  const card = overlay.firstElementChild;
+  const heading = overlay.querySelector('h2, h3');
+  card?.setAttribute('role', 'dialog');
+  card?.setAttribute('aria-modal', 'true');
+  if (heading) {
+    heading.id = heading.id || `modalTitle${Date.now()}`;
+    card?.setAttribute('aria-labelledby', heading.id);
+  }
+
+  modalOpener = document.activeElement;
+  const onKey = (e) => {
+    if (!overlay.isConnected) {
+      document.removeEventListener('keydown', onKey, true);
+      return;
+    }
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      closeModal(overlay);
+      return;
+    }
+    if (e.key !== 'Tab') return;
+    const items = [...overlay.querySelectorAll(FOCUSABLE)].filter((el) => el.offsetParent !== null);
+    if (items.length === 0) return;
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  };
+  document.addEventListener('keydown', onKey, true);
+}
+
 function revealModal(overlay) {
+  enhanceModal(overlay);
   requestAnimationFrame(() => {
     overlay.classList.add('is-visible');
+    const target = overlay.querySelector('input:not([type="hidden"]), select, textarea') || overlay.querySelector(FOCUSABLE);
+    target?.focus();
   });
 }
 
 function closeModal(overlay) {
   if (!overlay) return;
   overlay.classList.remove('is-visible');
-  const remove = () => overlay.remove();
+  const remove = () => {
+    overlay.remove();
+    // Menu items are hidden once the menu closes, so fall back to the menu button.
+    const opener = modalOpener && modalOpener.offsetParent !== null ? modalOpener : document.getElementById('userDropdownBtn');
+    opener?.focus();
+    modalOpener = null;
+  };
   overlay.addEventListener('transitionend', remove, { once: true });
   setTimeout(remove, 260);
 }
@@ -46,6 +96,19 @@ export function initHeaderEvents() {
     e.stopPropagation();
     dropdownMenu?.classList.toggle('open');
   });
+
+  // Keep aria-expanded in sync however the menu is opened or closed, and close it with Escape.
+  if (dropdownMenu && dropdownBtn) {
+    new MutationObserver(() => {
+      dropdownBtn.setAttribute('aria-expanded', String(dropdownMenu.classList.contains('open')));
+    }).observe(dropdownMenu, { attributes: true, attributeFilter: ['class'] });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && dropdownMenu.classList.contains('open')) {
+        dropdownMenu.classList.remove('open');
+        dropdownBtn.focus();
+      }
+    });
+  }
   
   document.addEventListener('click', () => {
     dropdownMenu?.classList.remove('open');

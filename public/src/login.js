@@ -174,6 +174,7 @@ function updatePinDots() {
     dot.classList.toggle('filled', i < currentPin.length);
     dot.classList.remove('error');
   });
+  document.getElementById('pinDots')?.setAttribute('aria-label', `PIN digits entered: ${currentPin.length}`);
 }
 
 function shakeDots() {
@@ -262,20 +263,43 @@ export function hideAddUser() {
 
 export function initLoginEvents() {
   document.addEventListener('click', e => {
-    const digit = e.target.dataset.digit;
+    // closest() so clicks on an icon inside a keypad button still resolve to the button.
+    const target = e.target.closest ? e.target.closest('[data-digit], [data-action]') || e.target : e.target;
+    const digit = target.dataset?.digit;
     if (digit !== undefined) {
       handleDigit(digit);
     }
-    
-    if (e.target.dataset.action === 'backspace') {
+
+    if (target.dataset?.action === 'backspace') {
       handleBackspace();
     }
-    
-    if (e.target.dataset.action === 'clear') {
+
+    if (target.dataset?.action === 'clear') {
       handleClear();
     }
 
-    if (e.target.dataset.action === 'submit-pin') {
+    if (target.dataset?.action === 'submit-pin') {
+      void attemptLogin();
+    }
+  });
+
+  // Physical keyboard support for the PIN pad (digits, Backspace, Enter, Escape).
+  document.addEventListener('keydown', (e) => {
+    const loginScreen = document.getElementById('loginScreen');
+    const pinPad = document.getElementById('pinPad');
+    if (!loginScreen || loginScreen.classList.contains('hidden')) return;
+    if (!pinPad || pinPad.classList.contains('hidden') || !selectedUserId) return;
+    if (e.target.closest?.('input, textarea, select') || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (/^\d$/.test(e.key)) {
+      e.preventDefault();
+      void handleDigit(e.key);
+    } else if (e.key === 'Backspace') {
+      e.preventDefault();
+      handleBackspace();
+    } else if (e.key === 'Escape') {
+      handleClear();
+    } else if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') {
+      e.preventDefault();
       void attemptLogin();
     }
   });

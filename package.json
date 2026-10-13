@@ -23,6 +23,8 @@
     "preflight": "node scripts/preflight.mjs"
   },
   "dependencies": {
+    "@fontsource/instrument-serif": "^5.3.0",
+    "@fontsource/plus-jakarta-sans": "^5.3.0",
     "@llamaindex/liteparse": "^2.15.1",
     "bcrypt": "^6.0.0",
     "dotenv": "^16.4.5",

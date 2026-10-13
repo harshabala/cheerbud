@@ -1,0 +1,17 @@
+node_modules
+dist
+coverage
+test-tmp
+.git
+.env
+.env.*
+!.env.example
+data/app-state.json*
+app-state.json*
+storage
+uploads/*
+manual-backups
+*.log
+docs
+tests
+electron
