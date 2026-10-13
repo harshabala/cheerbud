@@ -1,4 +1,5 @@
 import path from "node:path";
+import os from "node:os";
 import { promises as fs } from "node:fs";
 import { LiteParse } from "@llamaindex/liteparse";
 import { logger } from "../lib/logger.js";
@@ -201,6 +202,8 @@ async function extractTextFromImage(filePath) {
   // Without an errorHandler tesseract.js rethrows worker errors on the main thread, so one corrupt
   // image would crash the whole server. The rejected recognize() promise already carries the error.
   const worker = await createWorker("eng", 1, {
+    // Keep the downloaded language data out of the working directory (and out of git).
+    cachePath: path.join(process.env.CHEERBUD_STORAGE_DIR || os.tmpdir(), "ocr-cache"),
     errorHandler: (error) => logger.warn("ocr worker error", { error: String(error?.message || error) })
   });
   try {

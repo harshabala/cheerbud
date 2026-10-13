@@ -28,3 +28,6 @@ coverage/
 # macOS Finder duplicates ("name 2.js")
 * 2.*
 test-tmp/
+*.traineddata
+/manual-backups/
+/pre-restore-*/
