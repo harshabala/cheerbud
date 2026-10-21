@@ -7,7 +7,7 @@ A local-first health dashboard served by an Express backend and a vanilla JavaSc
 - Gold + black themed UI
 - Multi-user accounts: first-run owner setup, PIN login (4 to 6 digits, hashed with bcrypt), server-side sessions, rate limiting and an audit log
 - API-driven dashboard data per user
-- Health report uploads (PDF and screenshots) with text extraction (`pdf-parse`, `tesseract.js`, optional `@llamaindex/liteparse`); reports can be renamed or deleted
+- Health report uploads (PDF and screenshots) with text extraction (`pdf-parse`, `tesseract.js`, and `@llamaindex/liteparse` for scanned PDFs or when enhanced parsing is on); reports can be renamed or deleted
 - Google Fit sync endpoint
 - Apple Health sync via a bridge endpoint
 - AI-generated health insights (`src/services/llmService.js`, OpenAI and Gemini endpoints) with per-user settings
@@ -162,7 +162,7 @@ Everything lives under the storage folder (see `CHEERBUD_STORAGE_DIR`):
 - `app-state.json` plus rotating `backups/` (never commit these)
 - `uploads/<userId>/` for report files
 - `logs/app.log` for the audit log (logins, failed logins, user changes, export/import)
-- `ocr-cache/` for OCR language data. The first image upload downloads English OCR data (about 5 MB) from the tesseract.js CDN; PDFs are parsed fully offline.
+- `ocr-cache/` for OCR language data. The first image upload downloads English OCR data (about 5 MB) from the tesseract.js CDN. PDFs, including scanned PDFs (read with LiteParse's bundled OCR), are parsed fully offline.
 
 ## Security notes
 

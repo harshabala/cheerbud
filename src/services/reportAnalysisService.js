@@ -76,34 +76,62 @@ function buildTrendPoint(date, metrics) {
   return { date, steps, calories };
 }
 
-function extractMetricsFromText(text, fallbackDate) {
+// Label and value may be separated by punctuation or a line break, but never by
+// another line of text: OCR often drops a value, and the label must not then
+// pick up the number belonging to the next line.
+const METRIC_PATTERNS = {
+  steps: {
+    patterns: [
+      /(?:steps?|step\s*count)[^\d\n]{0,12}\n?[^\S\n]*(\d[\d,]{1,10})/i,
+      /(\d[\d,]{1,10})[^\S\n]*(?:steps?|step\s*count)\b/i
+    ],
+    range: { min: 1, max: 500000, round: true }
+  },
+  calories: {
+    patterns: [
+      /(?:active\s*calories|calories|kcal|energy)[^\d\n]{0,14}\n?[^\S\n]*(\d[\d,.]{1,10})/i,
+      /(\d[\d,.]{1,10})[^\S\n]*(?:kcal|calories?)\b/i
+    ],
+    range: { min: 1, max: 15000, round: true }
+  },
+  sleepHours: {
+    patterns: [
+      /(?:sleep|slept|sleep\s*duration)[^\d\n]{0,12}\n?[^\S\n]*(\d(?:\d|\.\d){0,4})[^\S\n]*(?:h|hr|hrs|hour|hours)\b/i,
+      /(\d(?:\d|\.\d){0,4})[^\S\n]*(?:h|hr|hrs|hour|hours)[^\S\n]*(?:of[^\S\n]*)?sleep\b/i
+    ],
+    range: { min: 0.5, max: 24, round: false }
+  },
+  heartRateBpm: {
+    patterns: [
+      /\b(?:heart\s*rate|pulse|hr)\b[^\d\n]{0,12}\n?[^\S\n]*(\d{2,3})[^\S\n]*(?:bpm)?\b/i,
+      /(\d{2,3})[^\S\n]*bpm\b/i
+    ],
+    range: { min: 30, max: 230, round: true }
+  },
+  glucoseMgDl: {
+    patterns: [
+      /(?:glucose|blood\s*sugar)[^\d\n]{0,14}\n?[^\S\n]*(\d[\d,.]{1,8})[^\S\n]*(?:mg\/?dL|mg\/dl)?\b/i
+    ],
+    range: { min: 20, max: 600, round: true }
+  },
+  weightKg: {
+    patterns: [
+      /(?:weight)[^\d\n]{0,12}\n?[^\S\n]*(\d[\d,.]{1,8})[^\S\n]*(?:kg|kgs?)\b/i,
+      /(\d[\d,.]{1,8})[^\S\n]*(?:kg|kgs?)\b/i
+    ],
+    range: { min: 20, max: 350, round: false }
+  }
+};
+
+export function extractMetricsFromText(text, fallbackDate) {
   const date = detectDate(text, fallbackDate);
 
-  const metrics = {
-    steps: pickMetricByPatterns(text, [
-      /(?:steps?|step\s*count)\D{0,12}(\d[\d,]{1,10})/i,
-      /(\d[\d,]{1,10})\s*(?:steps?|step\s*count)\b/i
-    ], { min: 1, max: 500000, round: true }),
-    calories: pickMetricByPatterns(text, [
-      /(?:active\s*calories|calories|kcal|energy)\D{0,14}(\d[\d,.]{1,10})/i,
-      /(\d[\d,.]{1,10})\s*(?:kcal|calories?)\b/i
-    ], { min: 1, max: 15000, round: true }),
-    sleepHours: pickMetricByPatterns(text, [
-      /(?:sleep|slept|sleep\s*duration)\D{0,12}(\d(?:\d|\.\d){0,4})\s*(?:h|hr|hrs|hour|hours)\b/i,
-      /(\d(?:\d|\.\d){0,4})\s*(?:h|hr|hrs|hour|hours)\s*(?:of\s*)?sleep\b/i
-    ], { min: 0.5, max: 24, round: false }),
-    heartRateBpm: pickMetricByPatterns(text, [
-      /(?:heart\s*rate|pulse|hr)\D{0,12}(\d{2,3})\s*(?:bpm)?\b/i,
-      /(\d{2,3})\s*bpm\b/i
-    ], { min: 30, max: 230, round: true }),
-    glucoseMgDl: pickMetricByPatterns(text, [
-      /(?:glucose|blood\s*sugar)\D{0,14}(\d[\d,.]{1,8})\s*(?:mg\/?dL|mg\/dl)?\b/i
-    ], { min: 20, max: 600, round: true }),
-    weightKg: pickMetricByPatterns(text, [
-      /(?:weight)\D{0,12}(\d[\d,.]{1,8})\s*(?:kg|kgs?)\b/i,
-      /(\d[\d,.]{1,8})\s*(?:kg|kgs?)\b/i
-    ], { min: 20, max: 350, round: false })
-  };
+  const metrics = Object.fromEntries(
+    Object.entries(METRIC_PATTERNS).map(([name, { patterns, range }]) => [
+      name,
+      pickMetricByPatterns(text, patterns, range)
+    ])
+  );
 
   const bloodPressure = detectBloodPressure(text);
   if (bloodPressure) {
@@ -121,60 +149,12 @@ function extractMetricsFromText(text, fallbackDate) {
   };
 }
 
-function extractMetricsFromLiteParseText(text) {
-  const date = detectDate(text, new Date().toISOString());
-
-  const metrics = {
-    steps: pickMetricByPatterns(text, [
-      /(?:steps?|step\s*count)\D{0,12}(\d[\d,]{1,10})/i,
-      /(\d[\d,]{1,10})\s*(?:steps?|step\s*count)\b/i
-    ], { min: 1, max: 500000, round: true }),
-    calories: pickMetricByPatterns(text, [
-      /(?:active\s*calories|calories|kcal|energy)\D{0,14}(\d[\d,.]{1,10})/i,
-      /(\d[\d,.]{1,10})\s*(?:kcal|calories?)\b/i
-    ], { min: 1, max: 15000, round: true }),
-    sleepHours: pickMetricByPatterns(text, [
-      /(?:sleep|slept|sleep\s*duration)\D{0,12}(\d(?:\d|\.\d){0,4})\s*(?:h|hr|hrs|hour|hours)\b/i,
-      /(\d(?:\d|\.\d){0,4})\s*(?:h|hr|hrs|hour|hours)\s*(?:of\s*)?sleep\b/i
-    ], { min: 0.5, max: 24, round: false }),
-    heartRateBpm: pickMetricByPatterns(text, [
-      /(?:heart\s*rate|pulse|hr)\D{0,12}(\d{2,3})\s*(?:bpm)?\b/i,
-      /(\d{2,3})\s*bpm\b/i
-    ], { min: 30, max: 230, round: true }),
-    glucoseMgDl: pickMetricByPatterns(text, [
-      /(?:glucose|blood\s*sugar)\D{0,14}(\d[\d,.]{1,8})\s*(?:mg\/?dL|mg\/dl)?\b/i
-    ], { min: 20, max: 600, round: true }),
-    weightKg: pickMetricByPatterns(text, [
-      /(?:weight)\D{0,12}(\d[\d,.]{1,8})\s*(?:kg|kgs?)\b/i,
-      /(\d[\d,.]{1,8})\s*(?:kg|kgs?)\b/i
-    ], { min: 20, max: 350, round: false })
-  };
-
-  const bloodPressure = detectBloodPressure(text);
-  if (bloodPressure) {
-    metrics.bloodPressure = bloodPressure;
-  }
-
-  const presentMetrics = Object.fromEntries(
-    Object.entries(metrics).filter(([, value]) => value !== null && value !== undefined)
-  );
-
-  return {
-    date,
-    metrics: presentMetrics,
-    trendPoint: buildTrendPoint(date, presentMetrics)
-  };
-}
-
-async function tryLiteParse(filePath, mimeType, { liteParseEnabled } = {}) {
-  if (mimeType !== "application/pdf") return null;
-  if (!liteParseEnabled) return null;
-
+async function tryLiteParse(filePath, fallbackDate) {
   try {
-    const parser = new LiteParse({ ocrEnabled: true });
+    const parser = new LiteParse({ ocrEnabled: true, quiet: true });
     const result = await parser.parse(filePath);
     const text = result.text || "";
-    return extractMetricsFromLiteParseText(text);
+    return extractMetricsFromText(text, fallbackDate);
   } catch (err) {
     console.warn("[liteparse] Failed:", err.message);
     return null;
@@ -237,22 +217,32 @@ export async function analyzeReportFile({
     parserVersion: "2.0"
   };
 
-  const liteParseMetrics = await tryLiteParse(filePath, mimeType, { liteParseEnabled });
-  if (liteParseMetrics) {
-    analysis.date = liteParseMetrics.date;
-    analysis.metrics = liteParseMetrics.metrics;
-    analysis.trendPoint = liteParseMetrics.trendPoint;
-    analysis.metricCount = Object.keys(liteParseMetrics.metrics).length;
+  const isPdf = mimeType === "application/pdf";
+  const useLiteParse = (parsed) => {
+    analysis.date = parsed.date;
+    analysis.metrics = parsed.metrics;
+    analysis.trendPoint = parsed.trendPoint;
+    analysis.metricCount = Object.keys(parsed.metrics).length;
     analysis.source = "liteparse";
     return analysis;
+  };
+
+  if (isPdf && liteParseEnabled) {
+    const liteParseMetrics = await tryLiteParse(filePath, fallbackDate);
+    if (liteParseMetrics) return useLiteParse(liteParseMetrics);
   }
 
   const chunks = [];
   chunks.push(parseFallbackText({ notes, originalName }));
 
   try {
-    if (mimeType === "application/pdf") {
+    if (isPdf) {
       const text = await extractTextFromPdf(filePath);
+      // Scanned PDFs have no text layer; read them with LiteParse's local OCR.
+      if (!text.trim() && !liteParseEnabled) {
+        const liteParseMetrics = await tryLiteParse(filePath, fallbackDate);
+        if (liteParseMetrics) return useLiteParse(liteParseMetrics);
+      }
       chunks.push(text);
       analysis.source = "pdf";
     } else if (mimeType.startsWith("image/")) {
@@ -267,8 +257,8 @@ export async function analyzeReportFile({
     analysis.parseWarning = error.message;
   }
 
-  const combinedText = chunks.filter(Boolean).join("\n").replace(/\s+/g, " ").trim();
-  analysis.textPreview = combinedText.slice(0, 600);
+  const combinedText = chunks.filter(Boolean).join("\n");
+  analysis.textPreview = combinedText.replace(/\s+/g, " ").trim().slice(0, 600);
 
   const parsed = extractMetricsFromText(combinedText, fallbackDate);
   analysis.date = parsed.date;
