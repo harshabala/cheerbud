@@ -8,6 +8,7 @@
     "start": "node src/server.js",
     "dev": "node src/server.js",
     "dev:watch": "nodemon",
+    "test": "vitest run",
     "desktop": "bash -lc '[ -d \"dist/CheerBud Health.app\" ] || npm run desktop:app; open \"dist/CheerBud Health.app\"'",
     "desktop:dev": "electron .",
     "desktop:pack": "electron-builder --mac --dir",
@@ -18,11 +19,10 @@
     "@llamaindex/liteparse": "^1.4.2",
     "bcrypt": "^6.0.0",
     "dotenv": "^16.4.5",
-    "express": "^4.21.2",
+    "express": "^5.3.0",
     "multer": "^2.1.1",
     "pdf-parse": "^1.1.1",
-    "tesseract.js": "^6.0.1",
-    "uuid": "^13.0.0"
+    "tesseract.js": "^6.0.1"
   },
   "devDependencies": {
     "electron": "^33.2.0",

@@ -92,6 +92,8 @@ const LOGIN_RATE_LIMIT = 10;
 
 const app = express();
 const preferredPort = Number(process.env.PORT || 3000);
+// Health data stays on this machine unless HOST is set explicitly (e.g. 0.0.0.0 for LAN access).
+const defaultHost = process.env.HOST || "127.0.0.1";
 
 let syncInterval = null;
 let initPromise = null;
@@ -220,6 +222,16 @@ async function ensureInitialized() {
   await initPromise;
 }
 
+app.disable("x-powered-by");
+app.use((_req, res, next) => {
+  res.set({
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Cross-Origin-Opener-Policy": "same-origin"
+  });
+  next();
+});
 app.use(express.json({ limit: "2mb" }));
 app.use(express.urlencoded({ extended: true }));
 
@@ -299,7 +311,9 @@ const upload = multer({
       return;
     }
 
-    cb(new Error("Only PDF and image files are allowed."));
+    const error = new Error("Only PDF and image files are allowed.");
+    error.code = "UNSUPPORTED_FILE_TYPE";
+    cb(error);
   },
   limits: {
     fileSize: 15 * 1024 * 1024
@@ -1078,16 +1092,27 @@ app.post("/api/import", requireRateLimit(rateLimiters.patchUser), async (req, re
   res.json({ ok: true });
 });
 
+app.use("/api", (_req, res) => {
+  res.status(404).json({ error: "Not found" });
+});
+
 app.use((error, _req, res, _next) => {
-  if (error instanceof multer.MulterError) {
+  if (error instanceof multer.MulterError || error.code === "UNSUPPORTED_FILE_TYPE") {
     res.status(400).json({ error: error.message });
     return;
   }
 
-  res.status(400).json({ error: error.message || "Unexpected error" });
+  const status = Number(error.status || error.statusCode);
+  if (status >= 400 && status < 500) {
+    res.status(status).json({ error: error.expose === false ? "Bad request" : error.message });
+    return;
+  }
+
+  console.error("[server] Unhandled error:", error);
+  res.status(500).json({ error: "Internal server error" });
 });
 
-app.get("*", (_req, res) => {
+app.get("/{*splat}", (_req, res) => {
   res.sendFile(path.join(publicDir, "index.html"));
 });
 
@@ -1123,7 +1148,7 @@ async function init() {
   }
 }
 
-export async function startServer({ port = preferredPort, maxFallbacks = 20, host } = {}) {
+export async function startServer({ port = preferredPort, maxFallbacks = 20, host = defaultHost } = {}) {
   await ensureInitialized();
   let currentPort = Number.isFinite(Number(port)) ? Number(port) : 3000;
   let attempts = 0;
@@ -1131,7 +1156,7 @@ export async function startServer({ port = preferredPort, maxFallbacks = 20, hos
   while (true) {
     try {
       const { server, port: activePort } = await listenOnPort({ port: currentPort, host });
-      console.log(`Health app running on http://localhost:${activePort}`);
+      console.log(`Health app running on http://${host === "0.0.0.0" ? "localhost" : host}:${activePort}`);
       return { server, port: activePort };
     } catch (error) {
       if (error?.code === "EADDRINUSE" && attempts < maxFallbacks) {

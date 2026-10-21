@@ -4,6 +4,7 @@ import os from "node:os";
 import { fileURLToPath } from "node:url";
 import crypto from "node:crypto";
 import { createLockfile } from "./lockfile.js";
+import { httpError } from "../httpError.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -182,7 +183,7 @@ function createDataStore({ storageDir = getDefaultStorageDir(), stateFileName = 
     const state = await getState();
     const userCount = Object.keys(state.users).length;
     if (userCount >= 6) {
-      throw new Error("Maximum of 6 users");
+      throw httpError(400, "Maximum of 6 users");
     }
     const isAdmin = userCount === 0;
     const userId = crypto.randomUUID();
@@ -213,7 +214,7 @@ function createDataStore({ storageDir = getDefaultStorageDir(), stateFileName = 
   async function updateUser(userId, updates) {
     const state = await getState();
     const user = state.users[userId];
-    if (!user) throw new Error("User not found");
+    if (!user) throw httpError(404, "User not found");
     if (updates.name !== undefined) user.name = updates.name;
     if (updates.pinHash !== undefined) user.pinHash = updates.pinHash;
     await saveState(state);
@@ -230,7 +231,7 @@ function createDataStore({ storageDir = getDefaultStorageDir(), stateFileName = 
 
   async function updateUserAiSettings(userId, updates) {
     const state = await getState();
-    if (!state.users[userId]) throw new Error("User not found");
+    if (!state.users[userId]) throw httpError(404, "User not found");
 
     state.users[userId].aiSettings = {
       ...(state.users[userId].aiSettings || { enabled: false }),
@@ -243,7 +244,7 @@ function createDataStore({ storageDir = getDefaultStorageDir(), stateFileName = 
 
   async function deleteUser(userId) {
     const state = await getState();
-    if (!state.users[userId]) throw new Error("User not found");
+    if (!state.users[userId]) throw httpError(404, "User not found");
     delete state.users[userId];
     delete state.userData[userId];
     await saveState(state);
