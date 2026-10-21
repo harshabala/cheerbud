@@ -244,6 +244,10 @@ describe("access control", () => {
 
       const asOwner = await jsonRequest(server, "/api/users", { method: "GET", sessionId });
       expect(asOwner.status).toBe(200);
+
+      const restored = await server.request("/api/auth/session", { headers: { "x-session-id": memberSession } });
+      expect(restored.status).toBe(200);
+      await expect(restored.json()).resolves.toMatchObject({ userId: member.id, isAdmin: false });
     });
   });
 });

@@ -752,7 +752,7 @@ app.get("/api/auth/session", async (req, res) => {
     return res.status(401).json({ error: "Session expired" });
   }
 
-  const user = await store.getUser(req.userId);
+  const user = await store.getUser(session.userId);
   if (!user) {
     return res.status(401).json({ error: "Not authenticated" });
   }
