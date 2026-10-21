@@ -337,6 +337,15 @@ const upload = multer({
   }
 });
 
+const AI_PROVIDERS = ["openai", "gemini"];
+
+// API keys are write-only from the client's point of view.
+function publicAiSettings(settings) {
+  if (!settings) return settings;
+  const { apiKey, ...rest } = settings;
+  return { ...rest, hasApiKey: Boolean(apiKey) };
+}
+
 function average(values = []) {
   if (!values.length) return 0;
   return Number((values.reduce((sum, value) => sum + value, 0) / values.length).toFixed(2));
@@ -888,7 +897,7 @@ app.get("/api/insights/settings", requireRateLimit(rateLimiters.default), async 
   if (!session) return res.status(401).json({ error: "Session expired" });
 
   const settings = await store.getUserAiSettings(session.userId);
-  res.json({ settings });
+  res.json({ settings: publicAiSettings(settings) });
 });
 
 app.patch("/api/insights/settings", async (req, res) => {
@@ -900,6 +909,10 @@ app.patch("/api/insights/settings", async (req, res) => {
 
   const { enabled, provider, apiKey, liteParseEnabled } = req.body || {};
 
+  if (provider !== undefined && !AI_PROVIDERS.includes(provider)) {
+    return res.status(400).json({ error: `provider must be one of: ${AI_PROVIDERS.join(", ")}` });
+  }
+
   const updates = {};
   if (typeof enabled === "boolean") updates.enabled = enabled;
   if (provider) updates.provider = provider;
@@ -907,7 +920,7 @@ app.patch("/api/insights/settings", async (req, res) => {
   if (typeof liteParseEnabled === "boolean") updates.liteParseEnabled = liteParseEnabled;
 
   const settings = await store.updateUserAiSettings(session.userId, updates);
-  res.json({ settings });
+  res.json({ settings: publicAiSettings(settings) });
 });
 
 app.post("/api/insights/generate", async (req, res) => {
@@ -924,10 +937,14 @@ app.post("/api/insights/generate", async (req, res) => {
   }
 
   const userData = await store.getUserData(session.userId);
-  const apiKey = aiSettings.apiKey || process.env.OPENAI_API_KEY;
+  const isGemini = aiSettings.provider === "gemini";
+  const apiKey = aiSettings.apiKey || (isGemini ? process.env.GEMINI_API_KEY : process.env.OPENAI_API_KEY);
 
   if (!apiKey) {
-    return res.status(400).json({ error: "No OpenAI API key configured. Add OPENAI_API_KEY env var or enter your key in Settings." });
+    const providerName = isGemini ? "Gemini" : "OpenAI";
+    return res.status(400).json({
+      error: `No ${providerName} API key configured. Add ${providerName.toUpperCase()}_API_KEY env var or enter your key in Settings.`
+    });
   }
 
   try {

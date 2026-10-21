@@ -1,6 +1,5 @@
 const DEFAULT_OPENAI_MODEL = "gpt-4o-mini";
 const OPENAI_API_URL = "https://api.openai.com/v1/chat/completions";
-const GEMINI_API_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent";
 
 export function buildInsightsPrompt(userData) {
   const lines = ["You are a friendly health assistant analyzing a user's health data. Provide clear, non-alarming insights."];
@@ -115,11 +114,12 @@ async function generateGeminiInsights(prompt, { apiKey, model }) {
   
   let response;
   try {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
     response = await fetch(url, {
       method: "POST",
       headers: {
-        "Content-Type": "application/json"
+        "Content-Type": "application/json",
+        "x-goog-api-key": apiKey
       },
       body: JSON.stringify({
         contents: [{

@@ -464,8 +464,8 @@ async function showAiSettingsModal() {
     const data = await api('/api/insights/settings');
     document.getElementById('aiEnabledToggle').checked = data.settings?.enabled || false;
     document.getElementById('aiProviderSelect').value = data.settings?.provider || 'openai';
-    if (data.settings?.apiKey) {
-      document.getElementById('aiApiKeyInput').value = data.settings.apiKey;
+    if (data.settings?.hasApiKey) {
+      document.getElementById('aiApiKeyInput').placeholder = 'Key saved. Enter a new key to replace it';
     }
     document.getElementById('liteParseToggle').checked = data.settings?.liteParseEnabled || false;
   } catch {}
