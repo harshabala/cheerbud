@@ -17,13 +17,28 @@ function focusPanel(panelId = null) {
 }
 
 function revealModal(overlay) {
+  const heading = overlay.querySelector('h3');
+  if (heading) {
+    heading.id = heading.id || `modal-title-${Date.now()}`;
+    overlay.setAttribute('aria-labelledby', heading.id);
+  }
+  overlay.setAttribute('role', 'dialog');
+  overlay.setAttribute('aria-modal', 'true');
+  overlay.returnFocusTo = document.activeElement;
+  overlay.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') closeModal(overlay);
+  });
   requestAnimationFrame(() => {
     overlay.classList.add('is-visible');
+    overlay.querySelector('input:not([type=hidden]), select, textarea, button')?.focus();
   });
 }
 
 function closeModal(overlay) {
   if (!overlay) return;
+  if (overlay.returnFocusTo instanceof HTMLElement && overlay.returnFocusTo.isConnected) {
+    overlay.returnFocusTo.focus();
+  }
   overlay.classList.remove('is-visible');
   const remove = () => overlay.remove();
   overlay.addEventListener('transitionend', remove, { once: true });

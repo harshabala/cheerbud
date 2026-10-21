@@ -525,4 +525,23 @@ async function initApp() {
   }
 }
 
-document.addEventListener('DOMContentLoaded', initApp);
+// Screens and sections hidden with these classes only fade out, so they stay
+// focusable and readable by screen readers. Keep them inert while hidden.
+const HIDDEN_CLASSES = ['hidden', 'app-shell-hidden'];
+
+function syncHiddenInert(root = document.body) {
+  const apply = (el) => {
+    el.inert = HIDDEN_CLASSES.some((name) => el.classList.contains(name));
+  };
+  root.querySelectorAll(HIDDEN_CLASSES.map((name) => `.${name}`).join(',')).forEach(apply);
+  new MutationObserver((mutations) => {
+    for (const mutation of mutations) {
+      if (mutation.target instanceof HTMLElement) apply(mutation.target);
+    }
+  }).observe(root, { attributes: true, attributeFilter: ['class'], subtree: true });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  syncHiddenInert();
+  initApp();
+});
