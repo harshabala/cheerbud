@@ -74,6 +74,7 @@ async function saveSyncConfig(config) {
 const PEPPER = process.env.CHEERBUD_PEPPER || "dev-pepper-change-in-production-32chars!";
 const sessionStore = createSessionStore();
 const requireSession = createRequireSession(() => sessionStore);
+const requireAdmin = createRequireAdmin((userId) => store.getUser(userId));
 
 const rateLimiters = {
   createUser: createRateLimiter({ windowMs: 60_000, maxHits: 5, keyFn: req => req.ip }),
@@ -430,8 +431,10 @@ app.get("/api/health", (_req, res) => {
   res.json({ status: "ok", timestamp: new Date().toISOString() });
 });
 
-app.use("/api/dashboard", requireSession);
-app.use("/api/reports", requireSession);
+app.use(
+  ["/api/dashboard", "/api/reports", "/api/users", "/api/insights", "/api/sync", "/api/export", "/api/import", "/api/integrations"],
+  requireSession
+);
 
 app.get("/api/dashboard", async (req, res) => {
   if (!rateLimiters.default(req)) {
@@ -526,9 +529,7 @@ app.patch("/api/reports/:id", async (req, res) => {
   res.json({ report: normalizeReportForClient(userId, updated) });
 });
 
-app.post("/api/integrations/google-fit/sync", async (req, res, next) => {
-  await new Promise((resolve) => requireSession(req, res, resolve));
-  if (res.headersSent) return;
+app.post("/api/integrations/google-fit/sync", async (req, res) => {
   const userId = req.userId;
 
   const state = await store.getState();
@@ -603,12 +604,10 @@ app.post("/api/integrations/google-fit/sync", async (req, res, next) => {
   }
 });
 
-app.post("/api/integrations/apple-health/sync", async (req, res, next) => {
+app.post("/api/integrations/apple-health/sync", async (req, res) => {
   if (!rateLimiters.default(req)) {
     return res.status(429).json({ error: "Too many requests. Try again later." });
   }
-  await new Promise((resolve) => requireSession(req, res, resolve));
-  if (res.headersSent) return;
   const userId = req.userId;
 
   const state = await store.getState();
@@ -753,7 +752,7 @@ app.get("/api/auth/session", async (req, res) => {
     return res.status(401).json({ error: "Session expired" });
   }
 
-  const user = await store.getUser(session.userId);
+  const user = await store.getUser(req.userId);
   if (!user) {
     return res.status(401).json({ error: "Not authenticated" });
   }
@@ -761,37 +760,19 @@ app.get("/api/auth/session", async (req, res) => {
   res.json({ sessionId, userId: user.id, name: user.name, isAdmin: user.isAdmin });
 });
 
-app.get("/api/users", requireRateLimit(rateLimiters.default), async (req, res) => {
-  const sessionId = req.headers["x-session-id"];
-  if (!sessionId) return res.status(401).json({ error: "Not authenticated" });
-
-  const session = await sessionStore.getSession(sessionId);
-  if (!session) return res.status(401).json({ error: "Session expired" });
-
-  const user = await store.getUser(session.userId);
-  if (!user || !user.isAdmin) return res.status(403).json({ error: "Admin access required" });
-
+app.get("/api/users", requireRateLimit(rateLimiters.default), requireAdmin, async (req, res) => {
   const users = await store.getUsers();
   res.json({ users });
 });
 
-app.post("/api/users", requireRateLimit(rateLimiters.createUser), async (req, res) => {
-  const sessionId = req.headers["x-session-id"];
-  if (!sessionId) return res.status(401).json({ error: "Not authenticated" });
-
-  const session = await sessionStore.getSession(sessionId);
-  if (!session) return res.status(401).json({ error: "Session expired" });
-
-  const admin = await store.getUser(session.userId);
-  if (!admin || !admin.isAdmin) return res.status(403).json({ error: "Admin access required" });
-
+app.post("/api/users", requireRateLimit(rateLimiters.createUser), requireAdmin, async (req, res) => {
   const { name, pin } = req.body || {};
   if (!name || !pin) return res.status(400).json({ error: "name and pin required" });
 
   try {
     const pinHash = await hashPin(pin, PEPPER);
     const user = await store.createUser({ name, pinHash });
-    await auditLog({ type: "USER_CREATED", adminUserId: session.userId, targetUserId: user.id });
+    await auditLog({ type: "USER_CREATED", adminUserId: req.userId, targetUserId: user.id });
     res.status(201).json({ user });
   } catch (err) {
     if (err.message.includes("Maximum")) {
@@ -802,78 +783,48 @@ app.post("/api/users", requireRateLimit(rateLimiters.createUser), async (req, re
 });
 
 app.get("/api/users/me", async (req, res) => {
-  const sessionId = req.headers["x-session-id"];
-  if (!sessionId) return res.status(401).json({ error: "Not authenticated" });
-
-  const session = await sessionStore.getSession(sessionId);
-  if (!session) return res.status(401).json({ error: "Session expired" });
-
-  const user = await store.getUser(session.userId);
+  const user = await store.getUser(req.userId);
   if (!user) return res.status(401).json({ error: "Not authenticated" });
 
   res.json({ user });
 });
 
 app.patch("/api/users/me", async (req, res) => {
-  const sessionId = req.headers["x-session-id"];
-  if (!sessionId) return res.status(401).json({ error: "Not authenticated" });
-
-  const session = await sessionStore.getSession(sessionId);
-  if (!session) return res.status(401).json({ error: "Session expired" });
-
   const { name, currentPin, newPin } = req.body || {};
 
   if (newPin) {
     if (!currentPin) return res.status(400).json({ error: "currentPin required to change PIN" });
 
-    const user = await store.getUserWithPin(session.userId);
+    const user = await store.getUserWithPin(req.userId);
     const valid = await verifyPin(currentPin, user.pinHash, PEPPER);
     if (!valid) return res.status(401).json({ error: "Invalid PIN" });
 
     const newHash = await hashPin(newPin, PEPPER);
-    await store.updateUser(session.userId, { name: name || user.name, pinHash: newHash });
-    await sessionStore.invalidateUserSessions(session.userId);
+    await store.updateUser(req.userId, { name: name || user.name, pinHash: newHash });
+    await sessionStore.invalidateUserSessions(req.userId);
   } else if (name) {
-    await store.updateUser(session.userId, { name });
+    await store.updateUser(req.userId, { name });
   } else {
     return res.status(400).json({ error: "Nothing to update" });
   }
 
-  const updated = await store.getUser(session.userId);
+  const updated = await store.getUser(req.userId);
   res.json({ user: updated });
 });
 
-app.delete("/api/users/:id", requireRateLimit(rateLimiters.patchUser), async (req, res) => {
-  const sessionId = req.headers["x-session-id"];
-  if (!sessionId) return res.status(401).json({ error: "Not authenticated" });
-
-  const session = await sessionStore.getSession(sessionId);
-  if (!session) return res.status(401).json({ error: "Session expired" });
-
-  const admin = await store.getUser(session.userId);
-  if (!admin || !admin.isAdmin) return res.status(403).json({ error: "Admin access required" });
-
+app.delete("/api/users/:id", requireRateLimit(rateLimiters.patchUser), requireAdmin, async (req, res) => {
   const targetId = req.params.id;
-  if (targetId === session.userId) {
+  if (targetId === req.userId) {
     return res.status(400).json({ error: "Cannot delete yourself" });
   }
 
   await sessionStore.invalidateUserSessions(targetId);
   await store.deleteUser(targetId);
-  await auditLog({ type: "USER_DELETED", adminUserId: session.userId, targetUserId: targetId });
+  await auditLog({ type: "USER_DELETED", adminUserId: req.userId, targetUserId: targetId });
   res.json({ ok: true });
 });
 
-app.patch("/api/users/:id", requireRateLimit(rateLimiters.patchUser), async (req, res) => {
-  const sessionId = req.headers["x-session-id"];
-  if (!sessionId) return res.status(401).json({ error: "Not authenticated" });
-
-  const session = await sessionStore.getSession(sessionId);
-  if (!session) return res.status(401).json({ error: "Session expired" });
-
-  const admin = await store.getUser(session.userId);
-  if (!admin || !admin.isAdmin) return res.status(403).json({ error: "Admin access required" });
-
+app.patch("/api/users/:id", requireRateLimit(rateLimiters.patchUser), requireAdmin, async (req, res) => {
   const targetId = req.params.id;
   const { name, pin } = req.body || {};
   const updates = {};
@@ -891,23 +842,11 @@ app.patch("/api/users/:id", requireRateLimit(rateLimiters.patchUser), async (req
 });
 
 app.get("/api/insights/settings", requireRateLimit(rateLimiters.default), async (req, res) => {
-  const sessionId = req.headers["x-session-id"];
-  if (!sessionId) return res.status(401).json({ error: "Not authenticated" });
-
-  const session = await sessionStore.getSession(sessionId);
-  if (!session) return res.status(401).json({ error: "Session expired" });
-
-  const settings = await store.getUserAiSettings(session.userId);
+  const settings = await store.getUserAiSettings(req.userId);
   res.json({ settings: publicAiSettings(settings) });
 });
 
 app.patch("/api/insights/settings", async (req, res) => {
-  const sessionId = req.headers["x-session-id"];
-  if (!sessionId) return res.status(401).json({ error: "Not authenticated" });
-
-  const session = await sessionStore.getSession(sessionId);
-  if (!session) return res.status(401).json({ error: "Session expired" });
-
   const { enabled, provider, apiKey, liteParseEnabled } = req.body || {};
 
   if (provider !== undefined && !AI_PROVIDERS.includes(provider)) {
@@ -920,24 +859,18 @@ app.patch("/api/insights/settings", async (req, res) => {
   if (apiKey) updates.apiKey = apiKey;
   if (typeof liteParseEnabled === "boolean") updates.liteParseEnabled = liteParseEnabled;
 
-  const settings = await store.updateUserAiSettings(session.userId, updates);
+  const settings = await store.updateUserAiSettings(req.userId, updates);
   res.json({ settings: publicAiSettings(settings) });
 });
 
 app.post("/api/insights/generate", async (req, res) => {
-  const sessionId = req.headers["x-session-id"];
-  if (!sessionId) return res.status(401).json({ error: "Not authenticated" });
-
-  const session = await sessionStore.getSession(sessionId);
-  if (!session) return res.status(401).json({ error: "Session expired" });
-
-  const aiSettings = await store.getUserAiSettings(session.userId);
+  const aiSettings = await store.getUserAiSettings(req.userId);
 
   if (!aiSettings.enabled) {
     return res.status(403).json({ error: "AI insights are disabled. Enable them in Settings." });
   }
 
-  const userData = await store.getUserData(session.userId);
+  const userData = await store.getUserData(req.userId);
   const isGemini = aiSettings.provider === "gemini";
   const apiKey = aiSettings.apiKey || (isGemini ? process.env.GEMINI_API_KEY : process.env.OPENAI_API_KEY);
 
@@ -951,7 +884,7 @@ app.post("/api/insights/generate", async (req, res) => {
   try {
     const result = await generateAndStoreInsights(userData, { apiKey, provider: aiSettings.provider });
 
-    await store.updateUserAiSettings(session.userId, {
+    await store.updateUserAiSettings(req.userId, {
       lastInsight: result.summary,
       lastInsightAt: result.generatedAt
     });
@@ -963,13 +896,7 @@ app.post("/api/insights/generate", async (req, res) => {
 });
 
 app.get("/api/insights/latest", async (req, res) => {
-  const sessionId = req.headers["x-session-id"];
-  if (!sessionId) return res.status(401).json({ error: "Not authenticated" });
-
-  const session = await sessionStore.getSession(sessionId);
-  if (!session) return res.status(401).json({ error: "Session expired" });
-
-  const aiSettings = await store.getUserAiSettings(session.userId);
+  const aiSettings = await store.getUserAiSettings(req.userId);
 
   res.json({
     insight: aiSettings.lastInsight || null,
@@ -979,12 +906,6 @@ app.get("/api/insights/latest", async (req, res) => {
 });
 
 app.get("/api/sync/status", async (req, res) => {
-  const sessionId = req.headers["x-session-id"];
-  if (!sessionId) return res.status(401).json({ error: "Not authenticated" });
-
-  const session = await sessionStore.getSession(sessionId);
-  if (!session) return res.status(401).json({ error: "Session expired" });
-
   const config = await getSyncConfig();
   const syncDir = await getSyncPath({ syncProvider: config.provider });
   const remote = syncDir ? await readRemoteState(syncDir) : null;
@@ -997,16 +918,7 @@ app.get("/api/sync/status", async (req, res) => {
   });
 });
 
-app.patch("/api/sync/settings", async (req, res) => {
-  const sessionId = req.headers["x-session-id"];
-  if (!sessionId) return res.status(401).json({ error: "Not authenticated" });
-
-  const session = await sessionStore.getSession(sessionId);
-  if (!session) return res.status(401).json({ error: "Session expired" });
-
-  const user = await store.getUser(session.userId);
-  if (!user || !user.isAdmin) return res.status(403).json({ error: "Admin access required" });
-
+app.patch("/api/sync/settings", requireAdmin, async (req, res) => {
   const { enabled, provider } = req.body || {};
   const config = await getSyncConfig();
   if (typeof enabled === "boolean") config.enabled = enabled;
@@ -1024,12 +936,6 @@ app.patch("/api/sync/settings", async (req, res) => {
 });
 
 app.post("/api/sync/trigger", requireRateLimit(rateLimiters.default), async (req, res) => {
-  const sessionId = req.headers["x-session-id"];
-  if (!sessionId) return res.status(401).json({ error: "Not authenticated" });
-
-  const session = await sessionStore.getSession(sessionId);
-  if (!session) return res.status(401).json({ error: "Session expired" });
-
   const config = await getSyncConfig();
   if (!config.enabled) {
     return res.status(400).json({ error: "Sync is not enabled" });
@@ -1059,33 +965,15 @@ app.post("/api/sync/trigger", requireRateLimit(rateLimiters.default), async (req
   });
 });
 
-app.get("/api/export", requireRateLimit(rateLimiters.default), async (req, res) => {
-  const sessionId = req.headers["x-session-id"];
-  if (!sessionId) return res.status(401).json({ error: "Not authenticated" });
-
-  const session = await sessionStore.getSession(sessionId);
-  if (!session) return res.status(401).json({ error: "Session expired" });
-
-  const admin = await store.getUser(session.userId);
-  if (!admin || !admin.isAdmin) return res.status(403).json({ error: "Admin access required" });
-
+app.get("/api/export", requireRateLimit(rateLimiters.default), requireAdmin, async (req, res) => {
   const state = await store.getState();
 
-  await auditLog({ type: "EXPORT", adminUserId: session.userId });
+  await auditLog({ type: "EXPORT", adminUserId: req.userId });
 
   res.json(state);
 });
 
-app.post("/api/import", requireRateLimit(rateLimiters.patchUser), async (req, res) => {
-  const sessionId = req.headers["x-session-id"];
-  if (!sessionId) return res.status(401).json({ error: "Not authenticated" });
-
-  const session = await sessionStore.getSession(sessionId);
-  if (!session) return res.status(401).json({ error: "Session expired" });
-
-  const admin = await store.getUser(session.userId);
-  if (!admin || !admin.isAdmin) return res.status(403).json({ error: "Admin access required" });
-
+app.post("/api/import", requireRateLimit(rateLimiters.patchUser), requireAdmin, async (req, res) => {
   const { state } = req.body || {};
   if (!state || typeof state !== "object") {
     return res.status(400).json({ error: "state object required" });
@@ -1104,7 +992,7 @@ app.post("/api/import", requireRateLimit(rateLimiters.patchUser), async (req, re
 
   await store.saveState(state);
 
-  await auditLog({ type: "IMPORT", adminUserId: session.userId });
+  await auditLog({ type: "IMPORT", adminUserId: req.userId });
 
   res.json({ ok: true });
 });

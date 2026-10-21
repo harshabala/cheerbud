@@ -201,3 +201,49 @@ describe("network binding", () => {
     );
   });
 });
+
+describe("access control", () => {
+  test("protected routes need a session and admin routes need an admin", async () => {
+    await withServer(async (server) => {
+      const { sessionId } = await ownerSession(server);
+      const created = await jsonRequest(server, "/api/users", { body: { name: "Kid", pin: "1357" }, sessionId });
+      const member = (await created.json()).user;
+      const memberSession = await login(server, { userId: member.id, pin: "1357" });
+
+      const sessionRoutes = [
+        ["GET", "/api/users/me"],
+        ["GET", "/api/insights/settings"],
+        ["GET", "/api/insights/latest"],
+        ["GET", "/api/sync/status"],
+        ["GET", "/api/dashboard"],
+        ["POST", "/api/integrations/google-fit/sync"],
+        ["POST", "/api/integrations/apple-health/sync"]
+      ];
+      for (const [method, route] of sessionRoutes) {
+        const anonymous = await jsonRequest(server, route, { method, body: method === "GET" ? undefined : {} });
+        expect(anonymous.status, `${method} ${route}`).toBe(401);
+        const asMember = await jsonRequest(server, route, { method, body: method === "GET" ? undefined : {}, sessionId: memberSession });
+        expect(asMember.status, `${method} ${route} as member`).toBe(200);
+      }
+
+      const adminRoutes = [
+        ["GET", "/api/users"],
+        ["GET", "/api/export"],
+        ["POST", "/api/import", { state: {} }],
+        ["POST", "/api/users", { name: "X", pin: "1111" }],
+        ["PATCH", `/api/users/${member.id}`, { name: "Y" }],
+        ["DELETE", `/api/users/${member.id}`],
+        ["PATCH", "/api/sync/settings", { enabled: false }]
+      ];
+      for (const [method, route, body] of adminRoutes) {
+        const anonymous = await jsonRequest(server, route, { method, body });
+        expect(anonymous.status, `${method} ${route}`).toBe(401);
+        const asMember = await jsonRequest(server, route, { method, body, sessionId: memberSession });
+        expect(asMember.status, `${method} ${route} as member`).toBe(403);
+      }
+
+      const asOwner = await jsonRequest(server, "/api/users", { method: "GET", sessionId });
+      expect(asOwner.status).toBe(200);
+    });
+  });
+});
