@@ -174,7 +174,11 @@ Everything lives under the storage folder (see `CHEERBUD_STORAGE_DIR`):
 ## Project structure
 
 ```
-src/server.js        Express app and routes
+src/server.js        Config, shared context, middleware order, startServer()
+src/routes/          One module per area (setup, auth, users, reports, integrations, insights, sync)
+src/http/            Security headers, rate-limit and error-handling middleware
+src/setupState.js    First-run / legacy-import detection
+src/syncScheduler.js iCloud sync config and timer
 src/auth/            PIN hashing, sessions, rate limiting, audit log, middleware
 src/services/        Google Fit, Apple Health bridge, LLM insights, report analysis, sync
 src/store/           JSON data store with lockfile
