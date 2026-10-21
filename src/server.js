@@ -8,7 +8,6 @@ import dotenv from "dotenv";
 import express from "express";
 import multer from "multer";
 
-import bcrypt from "bcrypt";
 import { createSessionStore } from "./auth/sessionStore.js";
 import { hashPin, verifyPin } from "./auth/pin.js";
 import { createRequireSession, createRequireAdmin } from "./auth/middleware.js";

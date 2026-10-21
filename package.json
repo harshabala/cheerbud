@@ -9,6 +9,7 @@
     "dev": "node src/server.js",
     "dev:watch": "nodemon",
     "test": "vitest run",
+    "lint": "eslint .",
     "desktop": "bash -lc '[ -d \"dist/CheerBud Health.app\" ] || npm run desktop:app; open \"dist/CheerBud Health.app\"'",
     "desktop:dev": "electron .",
     "desktop:pack": "electron-builder --mac --dir",
@@ -25,8 +26,11 @@
     "tesseract.js": "^6.0.1"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "electron": "^33.2.0",
     "electron-builder": "^25.1.8",
+    "eslint": "^9.39.5",
+    "globals": "^17.13.0",
     "nodemon": "^3.1.14",
     "vitest": "^4.1.2"
   },

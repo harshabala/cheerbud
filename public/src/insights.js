@@ -41,8 +41,6 @@ export function initInsightsEvents() {
 }
 
 export async function loadInsightsState() {
-  const emptyEl = document.getElementById("insightsEmpty");
-  const resultEl = document.getElementById("insightsResult");
   const textEl = document.getElementById("insightsText");
   const metaEl = document.getElementById("insightsMeta");
   const statusEl = document.getElementById("insightsToggleStatus");
