@@ -8,6 +8,12 @@ let mainWindow;
 let backendServer;
 let backendPort;
 
+// Lets developers and smoke tests run the desktop app against a throwaway
+// profile instead of ~/Library/Application Support/<app name>.
+if (process.env.CHEERBUD_USER_DATA_DIR) {
+  app.setPath("userData", path.resolve(process.env.CHEERBUD_USER_DATA_DIR));
+}
+
 async function startBackend() {
   const storageDir = path.join(app.getPath("userData"), "storage");
   fs.mkdirSync(storageDir, { recursive: true });
