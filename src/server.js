@@ -48,9 +48,12 @@ const uploadsDir = process.env.CHEERBUD_UPLOADS_DIR
   ? path.resolve(process.env.CHEERBUD_UPLOADS_DIR)
   : path.join(configuredStorageDir, "uploads");
 
-await fs.mkdir(uploadsDir, { recursive: true });
+const ocrCacheDir = path.join(configuredStorageDir, "ocr-cache");
 
-const store = createDataStore({ storageDir: configuredStorageDir });
+await fs.mkdir(uploadsDir, { recursive: true });
+await fs.mkdir(ocrCacheDir, { recursive: true });
+
+const store = createDataStore({ storageDir: configuredStorageDir, uploadsDir });
 
 const SYNC_CONFIG_FILE = path.join(configuredStorageDir, "sync-config.json");
 const STATE_FILE = path.join(configuredStorageDir, "app-state.json");
@@ -273,8 +276,33 @@ app.get("/api/auth/users", async (_req, res) => {
   res.json({ users: snapshot.users });
 });
 
-app.use("/uploads", express.static(uploadsDir));
 app.use(express.static(publicDir));
+
+// Report files are private health data: only the signed-in owner may read them.
+app.get("/uploads/:userId/:storedName", requireSession, async (req, res) => {
+  const { userId, storedName } = req.params;
+  const userData = userId === req.userId ? await store.getUserData(userId) : null;
+  const report = userData?.reports.find((item) => item.storedName === storedName);
+  if (!report) {
+    return res.status(404).json({ error: "Not found" });
+  }
+
+  res.sendFile(path.join(uploadsDir, userId, report.storedName), {
+    headers: {
+      "Content-Type": report.mimeType,
+      "Cache-Control": "private, no-store"
+    }
+  });
+});
+
+const uploadExtensions = {
+  "application/pdf": ".pdf",
+  "image/png": ".png",
+  "image/jpeg": ".jpg",
+  "image/webp": ".webp",
+  "image/heic": ".heic",
+  "image/heif": ".heif"
+};
 
 const storage = multer.diskStorage({
   destination: (req, _file, cb) => {
@@ -288,25 +316,14 @@ const storage = multer.diskStorage({
       });
   },
   filename: (_req, file, cb) => {
-    const extension = path.extname(file.originalname).toLowerCase();
-    const safeName = crypto.randomUUID();
-    cb(null, `${safeName}${extension}`);
+    cb(null, `${crypto.randomUUID()}${uploadExtensions[file.mimetype] || ""}`);
   }
 });
 
 const upload = multer({
   storage,
   fileFilter: (_req, file, cb) => {
-    const allowedTypes = [
-      "application/pdf",
-      "image/png",
-      "image/jpeg",
-      "image/webp",
-      "image/heic",
-      "image/heif"
-    ];
-
-    if (allowedTypes.includes(file.mimetype)) {
+    if (Object.hasOwn(uploadExtensions, file.mimetype)) {
       cb(null, true);
       return;
     }
@@ -457,7 +474,8 @@ app.post("/api/reports/upload", upload.single("report"), async (req, res) => {
       notes: req.body.notes || "",
       originalName: req.file.originalname,
       uploadedAt,
-      liteParseEnabled
+      liteParseEnabled,
+      ocrCacheDir
     });
   } catch (error) {
     analysis.parseWarning = error.message;
@@ -483,18 +501,8 @@ app.delete("/api/reports/:id", requireRateLimit(rateLimiters.default), async (re
   const userId = req.userId;
   const reportId = req.params.id;
 
-  try {
-    await store.deleteReport(userId, reportId);
-    res.json({ ok: true });
-  } catch (err) {
-    if (err.message === "User data not found") {
-      return res.status(401).json({ error: "Not authenticated" });
-    }
-    if (err.message === "Report not found") {
-      return res.status(404).json({ error: "Report not found" });
-    }
-    throw err;
-  }
+  await store.deleteReport(userId, reportId);
+  res.json({ ok: true });
 });
 
 app.patch("/api/reports/:id", async (req, res) => {
@@ -504,18 +512,9 @@ app.patch("/api/reports/:id", async (req, res) => {
 
   if (!notes) return res.status(400).json({ error: "notes required" });
 
-  try {
-    const updated = await store.updateReport(userId, reportId, { notes });
-    res.json({ report: updated });
-  } catch (err) {
-    if (err.message === "User data not found") {
-      return res.status(401).json({ error: "Not authenticated" });
-    }
-    if (err.message === "Report not found") {
-      return res.status(404).json({ error: "Report not found" });
-    }
-    throw err;
-  }
+  const updated = await store.updateReport(userId, reportId, { notes });
+  if (!updated) return res.status(404).json({ error: "Report not found" });
+  res.json({ report: normalizeReportForClient(userId, updated) });
 });
 
 app.post("/api/integrations/google-fit/sync", async (req, res, next) => {

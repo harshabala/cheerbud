@@ -119,7 +119,9 @@ describe("server setup and data flows", () => {
         fs.access(path.join(storageDir, "uploads", user.id, payload.report.storedName))
       ).resolves.toBeUndefined();
 
-      const fileResponse = await server.request(payload.report.path);
+      const fileResponse = await server.request(payload.report.path, {
+        headers: { "x-session-id": sessionId }
+      });
       expect(fileResponse.status).toBe(200);
     } finally {
       await server.stop();

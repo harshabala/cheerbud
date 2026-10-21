@@ -189,7 +189,7 @@ async function extractTextFromPdf(filePath) {
   return parsed?.text || "";
 }
 
-async function extractTextFromImage(filePath) {
+async function extractTextFromImage(filePath, { ocrCacheDir } = {}) {
   const moduleRef = await import("tesseract.js");
   const createWorker = moduleRef.createWorker || moduleRef.default?.createWorker;
 
@@ -197,7 +197,12 @@ async function extractTextFromImage(filePath) {
     throw new Error("OCR worker not available.");
   }
 
-  const worker = await createWorker("eng");
+  // Without an errorHandler tesseract.js rethrows worker errors asynchronously,
+  // which takes the whole server down on an unreadable image.
+  const worker = await createWorker("eng", 1, {
+    errorHandler: () => {},
+    ...(ocrCacheDir ? { cachePath: ocrCacheDir } : {})
+  });
   try {
     const result = await worker.recognize(filePath);
     return result?.data?.text || "";
@@ -210,7 +215,15 @@ function parseFallbackText({ notes = "", originalName = "" }) {
   return `${notes}\n${originalName}`.trim();
 }
 
-export async function analyzeReportFile({ filePath, mimeType, notes, originalName, uploadedAt, liteParseEnabled = false }) {
+export async function analyzeReportFile({
+  filePath,
+  mimeType,
+  notes,
+  originalName,
+  uploadedAt,
+  liteParseEnabled = false,
+  ocrCacheDir
+}) {
   const fallbackDate = normalizeDateString(uploadedAt) || new Date().toISOString().slice(0, 10);
   const analysis = {
     extractedAt: new Date().toISOString(),
@@ -241,7 +254,7 @@ export async function analyzeReportFile({ filePath, mimeType, notes, originalNam
       chunks.push(text);
       analysis.source = "pdf";
     } else if (mimeType.startsWith("image/")) {
-      const text = await extractTextFromImage(filePath);
+      const text = await extractTextFromImage(filePath, { ocrCacheDir });
       chunks.push(text);
       analysis.source = "ocr";
     } else {

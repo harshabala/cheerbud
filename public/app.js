@@ -231,6 +231,26 @@ function summarizeExtractedMetrics(report) {
   return parts.join(" | ");
 }
 
+// Report files need the session header, so fetch them and open a blob URL
+// instead of letting the browser follow a bare link.
+async function openReportFile(reportPath) {
+  const viewer = window.open("", "_blank");
+  try {
+    const res = await fetch(reportPath, { headers: { 'x-session-id': auth.sessionId || '' } });
+    if (!res.ok) throw new Error(res.status === 401 ? 'Session expired' : 'Could not open report');
+    const url = URL.createObjectURL(await res.blob());
+    if (viewer) {
+      viewer.location.href = url;
+    } else {
+      window.location.href = url;
+    }
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  } catch (error) {
+    if (viewer) viewer.close();
+    showToast(error.message, "error");
+  }
+}
+
 function renderReports(reports = []) {
   if (!reportNode) return;
 
@@ -271,6 +291,10 @@ function renderReports(reports = []) {
     link.rel = "noreferrer";
     link.textContent = "View";
     link.href = typeof report.path === "string" && report.path ? report.path : "#";
+    link.addEventListener("click", (event) => {
+      event.preventDefault();
+      if (report.path) void openReportFile(report.path);
+    });
 
     item.append(details, link);
     fragment.appendChild(item);

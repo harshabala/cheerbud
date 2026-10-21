@@ -127,13 +127,13 @@ describe("report files", () => {
       const { sessionId } = await ownerSession(server);
       const report = await uploadReport(server, sessionId, {
         name: "evil.html",
-        type: "image/png",
+        type: "application/pdf",
         bytes: new TextEncoder().encode("<script>alert(1)</script>")
       });
 
-      expect(report.storedName).toMatch(/\.png$/);
+      expect(report.storedName).toMatch(/\.pdf$/);
       const file = await server.request(report.path, { headers: { "x-session-id": sessionId } });
-      expect(file.headers.get("content-type")).toBe("image/png");
+      expect(file.headers.get("content-type")).toBe("application/pdf");
     });
   });
 

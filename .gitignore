@@ -12,3 +12,6 @@ xcuserdata/
 data/app-state.json
 data/app-state.json.lock
 storage/logs/
+*.traineddata
+storage/
+ocr-cache/

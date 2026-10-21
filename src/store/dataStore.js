@@ -20,11 +20,14 @@ function getDefaultStorageDir() {
   return path.resolve(__dirname, "../../storage");
 }
 
-function createDataStore({ storageDir = getDefaultStorageDir(), stateFileName = "app-state.json" } = {}) {
+function createDataStore({
+  storageDir = getDefaultStorageDir(),
+  stateFileName = "app-state.json",
+  uploadsDir = path.join(storageDir, "uploads")
+} = {}) {
   const statePath = path.join(storageDir, stateFileName);
   const lockPath = path.join(storageDir, `${stateFileName}.lock`);
   const backupDir = path.join(storageDir, "backups");
-  const uploadsDir = path.join(storageDir, "uploads");
   const lock = createLockfile(lockPath);
   const MAX_BACKUPS = 5;
 
@@ -295,9 +298,14 @@ function createDataStore({ storageDir = getDefaultStorageDir(), stateFileName = 
 
   async function deleteReport(userId, reportId) {
     const state = await getState();
-    if (!state.userData[userId]) throw new Error("User data not found");
-    state.userData[userId].reports = state.userData[userId].reports.filter((r) => r.id !== reportId);
+    const reports = state.userData[userId]?.reports || [];
+    const report = reports.find((r) => r.id === reportId);
+    if (!report) throw httpError(404, "Report not found");
+    state.userData[userId].reports = reports.filter((r) => r.id !== reportId);
     await saveState(state);
+    if (report.storedName) {
+      await fs.rm(path.join(uploadsDir, userId, path.basename(report.storedName)), { force: true }).catch(() => {});
+    }
   }
 
   async function updateReport(userId, reportId, updates) {
