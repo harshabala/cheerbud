@@ -66,3 +66,16 @@ test("separate lockfile instances contend through the lock file", async () => {
   expect(typeof release2).toBe("function");
   await release2();
 });
+
+test("a stale lock left behind by a crashed process is reclaimed", async () => {
+  const { createLockfile } = await import("../../src/store/lockfile.js");
+  const lockPath = join(tmpDir, "stale.lock");
+  await fs.writeFile(lockPath, "crashed-owner\n", "utf8");
+  const longAgo = new Date(Date.now() - 60_000);
+  await fs.utimes(lockPath, longAgo, longAgo);
+
+  const lock = createLockfile(lockPath, { staleMs: 1_000 });
+  const acquired = await Promise.race([lock.acquire(), delay(1_000).then(() => null)]);
+  expect(typeof acquired).toBe("function");
+  await acquired();
+});

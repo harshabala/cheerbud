@@ -142,6 +142,52 @@ describe("dataStore v2", () => {
     expect(updated.lockedUntil).toBeDefined();
   });
 
+  test("repeated failures lengthen the lockout, up to a cap", async () => {
+    const { createDataStore } = await import("../../src/store/dataStore.js");
+    const store = createDataStore({ storageDir: tmpDir });
+    const user = await store.createUser({ name: "Escalate", pinHash: "hash" });
+    const lockSeconds = async () => {
+      const { lockedUntil } = await store.getUser(user.id);
+      return Math.round((new Date(lockedUntil).getTime() - Date.now()) / 1000);
+    };
+
+    for (let i = 0; i < 5; i++) await store.recordFailedLogin(user.id);
+    expect(await lockSeconds()).toBe(30);
+
+    await store.recordFailedLogin(user.id);
+    expect(await lockSeconds()).toBe(60);
+
+    for (let i = 0; i < 10; i++) await store.recordFailedLogin(user.id);
+    expect(await lockSeconds()).toBe(15 * 60);
+  });
+
+  test("concurrent writes do not lose updates", async () => {
+    const { createDataStore } = await import("../../src/store/dataStore.js");
+    const store = createDataStore({ storageDir: tmpDir });
+    const user = await store.createUser({ name: "Busy", pinHash: "hash" });
+
+    await Promise.all(
+      Array.from({ length: 10 }, (_, i) => store.addReport(user.id, { id: `r${i}`, originalName: `r${i}.pdf` }))
+    );
+
+    const data = await store.getUserData(user.id);
+    expect(data.reports).toHaveLength(10);
+  });
+
+  test("deleteReport removes the stored file and rejects unknown reports", async () => {
+    const { createDataStore } = await import("../../src/store/dataStore.js");
+    const store = createDataStore({ storageDir: tmpDir });
+    const user = await store.createUser({ name: "Files", pinHash: "hash" });
+    const filePath = join(tmpDir, "uploads", user.id, "f.pdf");
+    await fs.mkdir(dirname(filePath), { recursive: true });
+    await fs.writeFile(filePath, "pdf");
+    await store.addReport(user.id, { id: "r1", storedName: "f.pdf" });
+
+    await store.deleteReport(user.id, "r1");
+    await expect(fs.access(filePath)).rejects.toThrow();
+    await expect(store.deleteReport(user.id, "r1")).rejects.toMatchObject({ status: 404 });
+  });
+
   test("clearFailedLogin resets lock", async () => {
     const { createDataStore } = await import("../../src/store/dataStore.js");
     const store = createDataStore({ storageDir: tmpDir });

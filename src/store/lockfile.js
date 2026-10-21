@@ -1,9 +1,25 @@
-import { open, readFile, unlink } from "node:fs/promises";
+import { open, readFile, stat, unlink } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
 import { randomUUID } from "node:crypto";
 
-export function createLockfile(lockPath) {
+// A lock older than staleMs was left by a process that died while holding it;
+// state writes take milliseconds, so reclaiming it is safe.
+export function createLockfile(lockPath, { staleMs = 30_000 } = {}) {
   const RETRY_DELAY_MS = 25;
+
+  async function removeIfStale() {
+    try {
+      const { mtimeMs } = await stat(lockPath);
+      if (Date.now() - mtimeMs > staleMs) {
+        await unlink(lockPath);
+        return true;
+      }
+    } catch (err) {
+      if (err?.code === "ENOENT") return true;
+      throw err;
+    }
+    return false;
+  }
 
   return {
     async acquire() {
@@ -48,6 +64,7 @@ export function createLockfile(lockPath) {
           if (err?.code !== "EEXIST") {
             throw err;
           }
+          if (await removeIfStale()) continue;
           await delay(RETRY_DELAY_MS);
         }
       }

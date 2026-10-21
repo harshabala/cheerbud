@@ -9,6 +9,10 @@ import { httpError } from "../httpError.js";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+const LOCKOUT_THRESHOLD = 5;
+const LOCKOUT_BASE_MS = 30_000;
+const LOCKOUT_MAX_MS = 15 * 60_000;
+
 function getDefaultStorageDir() {
   if (process.env.CHEERBUD_STORAGE_DIR) {
     return path.resolve(process.env.CHEERBUD_STORAGE_DIR);
@@ -30,6 +34,17 @@ function createDataStore({
   const backupDir = path.join(storageDir, "backups");
   const lock = createLockfile(lockPath);
   const MAX_BACKUPS = 5;
+
+  // Every mutator reads, changes and writes the whole state file, so run them
+  // one at a time; otherwise concurrent requests overwrite each other's changes.
+  let writeQueue = Promise.resolve();
+  function serialized(fn) {
+    return (...args) => {
+      const run = writeQueue.then(() => fn(...args));
+      writeQueue = run.catch(() => {});
+      return run;
+    };
+  }
 
   function buildEmptyState() {
     return {
@@ -260,8 +275,9 @@ function createDataStore({
     const user = state.users[userId];
     if (!user) return;
     user.failedAttempts = (user.failedAttempts || 0) + 1;
-    if (user.failedAttempts >= 5) {
-      user.lockedUntil = new Date(Date.now() + 30_000).toISOString();
+    if (user.failedAttempts >= LOCKOUT_THRESHOLD) {
+      const lockMs = Math.min(LOCKOUT_BASE_MS * 2 ** (user.failedAttempts - LOCKOUT_THRESHOLD), LOCKOUT_MAX_MS);
+      user.lockedUntil = new Date(Date.now() + lockMs).toISOString();
     }
     await saveState(state);
   }
@@ -400,23 +416,23 @@ function createDataStore({
 
   return {
     getState,
-    saveState,
+    saveState: serialized(saveState),
     getUsers,
     getUser,
     getUserWithPin,
-    createUser,
-    updateUser,
+    createUser: serialized(createUser),
+    updateUser: serialized(updateUser),
     getUserAiSettings,
-    updateUserAiSettings,
-    deleteUser,
-    recordFailedLogin,
-    clearFailedLogin,
+    updateUserAiSettings: serialized(updateUserAiSettings),
+    deleteUser: serialized(deleteUser),
+    recordFailedLogin: serialized(recordFailedLogin),
+    clearFailedLogin: serialized(clearFailedLogin),
     getUserData,
-    addReport,
-    deleteReport,
-    updateReport,
-    updateIntegration,
-    migrateFromV1,
+    addReport: serialized(addReport),
+    deleteReport: serialized(deleteReport),
+    updateReport: serialized(updateReport),
+    updateIntegration: serialized(updateIntegration),
+    migrateFromV1: serialized(migrateFromV1),
   };
 }
 
