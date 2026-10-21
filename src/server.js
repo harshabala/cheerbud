@@ -80,6 +80,7 @@ const rateLimiters = {
   createUser: createRateLimiter({ windowMs: 60_000, maxHits: 5, keyFn: req => req.ip }),
   patchUser: createRateLimiter({ windowMs: 60_000, maxHits: 10, keyFn: req => req.ip }),
   default: createRateLimiter({ windowMs: 60_000, maxHits: 100, keyFn: req => req.headers["x-session-id"] || req.ip }),
+  login: createRateLimiter({ windowMs: 60_000, maxHits: 10, keyFn: req => req.ip || "unknown" }),
 };
 
 function requireRateLimit(limiter) {
@@ -90,9 +91,6 @@ function requireRateLimit(limiter) {
     next();
   };
 }
-
-const loginAttempts = new Map();
-const LOGIN_RATE_LIMIT = 10;
 
 const app = express();
 const preferredPort = Number(process.env.PORT || 3000);
@@ -687,16 +685,6 @@ app.post("/api/integrations/apple-health/sync", async (req, res) => {
   }
 });
 
-function checkLoginRateLimit(ip) {
-  const now = Date.now();
-  const attempts = loginAttempts.get(ip) || [];
-  const recent = attempts.filter((t) => now - t < 60_000);
-  if (recent.length >= LOGIN_RATE_LIMIT) return false;
-  recent.push(now);
-  loginAttempts.set(ip, recent);
-  return true;
-}
-
 app.post("/api/auth/login", async (req, res) => {
   const { userId, pin } = req.body || {};
 
@@ -704,8 +692,7 @@ app.post("/api/auth/login", async (req, res) => {
     return res.status(400).json({ error: "userId and pin required" });
   }
 
-  const ip = req.ip || req.connection?.remoteAddress || "unknown";
-  if (!checkLoginRateLimit(ip)) {
+  if (!rateLimiters.login(req)) {
     return res.status(429).json({ error: "Too many attempts. Try again later." });
   }
 
