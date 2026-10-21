@@ -185,7 +185,9 @@ async function extractTextFromPdf(filePath) {
   const moduleRef = await import("pdf-parse");
   const pdfParse = moduleRef.default || moduleRef;
   const buffer = await fs.readFile(filePath);
-  const parsed = await pdfParse(buffer);
+  // pdf-parse bundles pdf.js 1.10, which rejects Node Buffers on current Node
+  // versions ("bad XRef entry"); a plain Uint8Array parses correctly.
+  const parsed = await pdfParse(new Uint8Array(buffer));
   return parsed?.text || "";
 }
 
