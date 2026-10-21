@@ -722,6 +722,7 @@ app.post("/api/auth/login", async (req, res) => {
   const valid = await verifyPin(pin, user.pinHash, PEPPER);
   if (!valid) {
     await store.recordFailedLogin(userId);
+    await auditLog({ type: "LOGIN_FAILED", userId: user.id });
     return res.status(401).json({ error: "Invalid PIN" });
   }
 
