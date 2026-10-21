@@ -39,6 +39,8 @@ npm run dev
 
 Open `http://localhost:3000`.
 
+The server listens on `127.0.0.1` only, so the dashboard is not reachable from other devices on your network. Set `HOST=0.0.0.0` if you deliberately want LAN access.
+
 If port `3000` is busy, the server now automatically tries `3001`, `3002`, and so on.
 
 If you want auto-restart on file changes, use:
@@ -84,17 +86,30 @@ Desktop storage location:
 - App state JSON and uploaded reports are saved in a writable app-data folder (not inside `.app`), under:
   - `~/Library/Application Support/CheerBud Health/storage/`
 
-## Tests
+## Tests and lint
 
-Vitest tests live in `tests/` (auth, store, LLM and sync services). There is no `test` script in `package.json`; run them with:
+Vitest tests live in `tests/` (server routes and access control, auth, store, report parsing, LLM and sync services).
 
 ```bash
-npx vitest run
+npm test
+npm run lint
 ```
 
 ## Environment variables
 
-Copy `.env.example` to `.env` (never commit `.env`). Names in `.env.example`: `PORT`, `GOOGLE_FIT_ACCESS_TOKEN`, `APPLE_HEALTH_BRIDGE_URL`, `APPLE_HEALTH_BRIDGE_KEY`. The source in `src/` reads a few more optional settings (storage paths, sync interval, LLM keys); see the code before deploying.
+Copy `.env.example` to `.env` (never commit `.env`). All variables are optional.
+
+| Variable | Purpose |
+|---|---|
+| `PORT` | Port to try first (default `3000`). |
+| `HOST` | Interface to listen on (default `127.0.0.1`). |
+| `CHEERBUD_PEPPER` | Secret mixed into PIN hashes. Set it before creating users; changing it later invalidates existing PINs. |
+| `CHEERBUD_STORAGE_DIR` | Folder for `app-state.json`, backups, logs, OCR data and uploads (default: repo root; desktop app: `~/Library/Application Support/CheerBud Health/storage`). |
+| `CHEERBUD_UPLOADS_DIR` | Override for the uploads folder (default `<storage>/uploads`). |
+| `CHEERBUD_SYNC_INTERVAL_MS` | iCloud backup interval (default 5 minutes). |
+| `GOOGLE_FIT_ACCESS_TOKEN` | Fallback Google Fit OAuth token. |
+| `APPLE_HEALTH_BRIDGE_URL`, `APPLE_HEALTH_BRIDGE_KEY` | Fallback Apple Health bridge settings. |
+| `OPENAI_API_KEY`, `GEMINI_API_KEY` | Fallback keys for AI insights when a user has not saved their own. |
 
 ## API endpoints
 
@@ -106,7 +121,8 @@ Most `/api` routes require a logged-in session.
 - `GET/POST /api/users`, `GET/PATCH /api/users/me`, `PATCH/DELETE /api/users/:id` - user management
 - `GET /api/dashboard` - dashboard summary + trend + reports + integration status
 - `GET /api/reports` - list uploaded reports
-- `PATCH /api/reports/:id`, `DELETE /api/reports/:id` - update or delete a report
+- `PATCH /api/reports/:id`, `DELETE /api/reports/:id` - update or delete a report (deleting also removes the file)
+- `GET /uploads/:userId/:file` - download a report file (only the owning user's session)
 - `GET/PATCH /api/insights/settings`, `POST /api/insights/generate`, `GET /api/insights/latest` - AI insights
 - `GET /api/sync/status`, `PATCH /api/sync/settings`, `POST /api/sync/trigger` - sync controls
 - `GET /api/export`, `POST /api/import` - data export and import
@@ -141,8 +157,19 @@ Expected JSON shape:
 
 ## Storage
 
-- Uploaded files: `uploads/`
-- App state JSON: `data/app-state.json` (git-tracked template with empty state; runtime state and logs should not be committed)
+Everything lives under the storage folder (see `CHEERBUD_STORAGE_DIR`):
+
+- `app-state.json` plus rotating `backups/` (never commit these)
+- `uploads/<userId>/` for report files
+- `logs/app.log` for the audit log (logins, failed logins, user changes, export/import)
+- `ocr-cache/` for OCR language data. The first image upload downloads English OCR data (about 5 MB) from the tesseract.js CDN; PDFs are parsed fully offline.
+
+## Security notes
+
+- Report files are served only to the signed-in owner; there is no public `/uploads` folder.
+- PINs are bcrypt-hashed with a pepper. After 5 wrong PINs an account locks for 30 seconds, doubling with each further failure up to 15 minutes, on top of a per-IP limit of 10 attempts per minute.
+- Stored AI API keys are never sent back to the browser.
+- Sessions live in server memory and end when the server restarts.
 
 ## Project structure
 
