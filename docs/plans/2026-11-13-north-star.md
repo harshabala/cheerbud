@@ -1,0 +1,117 @@
+# CheerBud: North Star and the road to 10/10
+
+Written 2026-11-13 from a review of the code, the October plan and a conversation with the owner.
+This replaces `2026-10-21-path-to-10.md` as the thing to work from. That plan fixed real defects
+and scored engineering health. This one scores whether CheerBud tells the owner something useful
+about their health.
+
+Read "Rules for agents" first, then take the first workstream whose "Done when" is not yet true.
+
+## Why CheerBud exists (the owner's words, tidied)
+
+A health app that is entirely local. The owner's complaint: it does not have enough
+visualisation and the data is not rich enough. It is still in the works.
+
+## North Star (proposed; the owner should confirm)
+
+**Each time a new report or reading comes in, CheerBud shows what changed since last time and
+whether it matters, without the owner asking.**
+
+## What 10/10 looks like: three scenarios
+
+1. **A report becomes a trend.** The owner uploads a lab report. Every value in it is read
+   correctly, matched to the same test in earlier reports, and drawn as a line over time with the
+   reference range shaded.
+2. **One page that answers "how am I doing?"** The dashboard shows a small number of charts that
+   matter, each with a plain sentence under it, and marks anything that moved out of range or is
+   trending toward the edge.
+3. **Daily data, joined up.** Steps, sleep, heart rate and weight sit on the same timeline as lab
+   results, so the owner can see one against the other.
+
+## Where CheerBud is today (purpose score: 5/10)
+
+True today:
+- Local Express server and a plain JavaScript front end, packaged with Electron. Accounts with
+  PIN login. Data stored in JSON files.
+- Report upload with text extraction from PDFs and images. PDF parsing was broken until the
+  October branch fixed it.
+- Apple Health through a bridge endpoint; AI-written insights with the owner's own key.
+- 65 tests, all on the server.
+
+Gaps:
+- **Thin visualisation.** The dashboard shows values, not history.
+- **Thin data.** Extraction finds a limited set of metrics; nothing links the same test across
+  reports, normalises units, or carries reference ranges.
+- **Google Fit is being shut down**, so that source needs replacing or dropping.
+- No front-end tests; the image-reading path was only checked by hand.
+- A sync race with iCloud and sessions that end on restart are still open.
+- 3 uncommitted files in the original checkout; the October branch could not be pushed at the
+  time and should be pushed now.
+
+## Workstreams, in order
+
+### 0. One clean base
+- Push and merge `harsha/path-to-10`; resolve the 3 uncommitted files.
+- **Done when:** one checkout, tests and lint green, GitHub equals local.
+
+### 1. A catalogue of what can be measured
+- A local catalogue of common tests and readings: canonical name, other names it appears under,
+  unit, conversions, and reference ranges with their source. Reference ranges vary by lab, so
+  prefer the range printed on the report itself.
+- **Done when:** the catalogue covers every value in a set of at least ten of the owner's real
+  reports.
+
+### 2. Extraction you can trust
+- Read every row of a lab report into the catalogue's terms, with the page region it came from
+  so the owner can check it. Anything uncertain is shown for confirmation, never guessed.
+- A test set of reports with hand-checked expected values.
+- **Done when:** at least 95 % of values in the test set are read correctly, and none is silently
+  wrong.
+
+### 3. A proper store
+- Move from JSON files to a local database with a time series per measure and a record of where
+  each value came from. Migrate existing data. This also removes the write races.
+- **Done when:** existing data migrates without loss and concurrent writes are safe, with tests.
+
+### 4. Charts (scenarios 1 and 2)
+- Trend lines with shaded ranges, a first screen with the few things that changed, and a detail
+  view per measure. Pick a chart approach deliberately; keep it local with no hosted services.
+- **Done when:** the owner's own reports produce correct trends for every repeated test.
+
+### 5. Daily data (scenario 3)
+- Keep Apple Health; decide with the owner what replaces Google Fit. Put daily data and lab data
+  on one timeline.
+- **Done when:** a month of daily data and at least two reports appear together.
+
+### 6. Insights that cite
+- AI insights must point at the values and dates they are based on, and must not diagnose.
+  Offer a fully local model as an option so nothing has to leave the Mac.
+- **Done when:** every insight links to its data and an eval set of at least 20 cases passes.
+
+### 7. Feel
+- Design direction for a health product the owner wants to open: calm, legible, not clinical.
+  Front-end tests for the main paths.
+- **Done when:** the owner accepts a screen recording of scenarios 1 to 3.
+
+## Rules for agents
+
+- Health data never leaves the machine unless the owner has turned on an AI provider, and then
+  only the minimum needed. Say clearly on screen when that is on.
+- Never present a value that was not read from a source. Never diagnose or advise treatment;
+  describe and point to a clinician.
+- Reference ranges carry their source. Uncertain readings are confirmed by the owner.
+- Tests and lint green before every commit.
+
+## Needs the owner
+
+- Confirming the North Star. Ten or more real reports for the test set (they stay local).
+- The Google Fit decision; the PIN pepper decision from the October plan.
+- Signing for the desktop build.
+
+## Scoring
+
+One point each, ten in all: catalogue (1); extraction at 95 % with none silently wrong (2);
+database migration (1); trends for every repeated test (2); the "what changed" first screen (1);
+daily and lab data together (1); insights that cite (1); owner accepts the feel (1).
+
+Today: 5 for a working local app with upload, sign-in and sync groundwork.
