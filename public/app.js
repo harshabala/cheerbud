@@ -348,6 +348,12 @@ async function showDashboard() {
   renderReports(data.reports);
   renderIntegrationStatus(data.integrations);
   hydrateSyncForms(data.integrations);
+  try {
+    const trends = await import("./src/trends.js");
+    await trends.initTrends(document, api);
+  } catch (error) {
+    console.warn("Trend view unavailable:", error.message);
+  }
 }
 
 const refreshBtn = document.getElementById("refreshDashboard");

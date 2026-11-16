@@ -79,6 +79,7 @@ Gaps:
 - Trend lines with shaded ranges, a first screen with the few things that changed, and a detail
   view per measure. Pick a chart approach deliberately; keep it local with no hosted services.
 - **Done when:** the owner's own reports produce correct trends for every repeated test.
+- 2026-11-16 (agent): built, with SYNTHETIC data only. `public/src/charts.js` (hand-drawn SVG, no libraries or network), `public/src/trends.js` ("What changed" first screen, per-measure trend with the report's printed range shaded, and a provenance table), `src/routes/measures.js` and `src/services/changesService.js` (`/api/changes`, `/api/measures`, `/api/measures/:id/series`). Out-of-range is judged only against a range printed on the report. Verified by `tests/frontend/*` (fake-DOM render tests), `tests/measuresApi.test.js`, `tests/services/changesService.test.js`, and a look in the browser on a throwaway storage dir seeded by `node scripts/seed-synthetic-demo.js <dir>`. Not met: "owner's own reports produce correct trends" needs Workstream 2 (extraction currently yields only the old fixed metrics) and real reports.
 
 ### 5. Daily data (scenario 3)
 - Keep Apple Health; decide with the owner what replaces Google Fit. Put daily data and lab data

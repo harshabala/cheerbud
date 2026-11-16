@@ -1,0 +1,125 @@
+// "What changed" first screen and the per-measure trend view. Values are written with
+// textContent only. Nothing here interprets a result: it describes numbers, the range
+// printed on the report, and where each value was read from.
+import { buildChartModel, formatNumber, renderTrendChart } from "./charts.js";
+
+const SYNTHETIC_NOTICE = "SYNTHETIC DEMO DATA: invented values for development. These are not your readings.";
+
+function h(doc, tag, props = {}, ...children) {
+  const node = doc.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === "class") node.className = v;
+    else node.setAttribute(k, v);
+  }
+  for (const c of children) node.appendChild(typeof c === "string" ? doc.createTextNode(c) : c);
+  return node;
+}
+
+const withUnit = (value, unit) => `${formatNumber(value)}${unit ? ` ${unit}` : ""}`;
+
+export function describeChange(item) {
+  if (item.delta === null) return typeof item.latest.value === "number" ? "First reading" : "Text finding";
+  if (item.delta === 0) return "No change since the previous reading";
+  const dir = item.delta > 0 ? "Up" : "Down";
+  const pct = item.deltaPercent === null ? "" : ` (${Math.abs(item.deltaPercent)}%)`;
+  return `${dir} ${formatNumber(Math.abs(item.delta))}${item.unit ? ` ${item.unit}` : ""}${pct} since ${item.previous.observedOn}`;
+}
+
+export function describeRange(item) {
+  const r = item.latest.range;
+  const printed = r?.text || [r?.low, r?.high].filter((v) => v != null).join(" to ");
+  if (!item.outOfRange) return "";
+  return `${item.outOfRange === "above" ? "Above" : "Below"} the range printed on the report (${printed})`;
+}
+
+export function renderChanges(doc, container, changes, { onSelect } = {}) {
+  container.replaceChildren();
+  if (changes.synthetic) container.appendChild(h(doc, "p", { class: "synthetic-banner", role: "note" }, SYNTHETIC_NOTICE));
+  if (!changes.measures.length) {
+    container.appendChild(h(doc, "p", { class: "small-text" }, "No measurements yet. Upload a report to start a history."));
+    return;
+  }
+
+  const section = (title, items, empty) => {
+    const list = h(doc, "ul", { class: "change-list" });
+    for (const item of items) {
+      const button = h(doc, "button", { type: "button", class: "change-item", "data-measure": item.measureId },
+        h(doc, "span", { class: "change-name" }, item.name),
+        h(doc, "span", { class: "change-value" }, typeof item.latest.value === "number" ? withUnit(item.latest.value, item.unit) : String(item.latest.valueText)),
+        h(doc, "span", { class: "change-note" }, describeChange(item)),
+        ...(item.outOfRange ? [h(doc, "span", { class: "change-flag" }, describeRange(item))] : []));
+      if (onSelect) button.addEventListener("click", () => onSelect(item.measureId));
+      list.appendChild(h(doc, "li", {}, button));
+    }
+    container.appendChild(h(doc, "h3", {}, title));
+    container.appendChild(items.length ? list : h(doc, "p", { class: "small-text" }, empty));
+  };
+
+  section("Outside the printed range", changes.outsideRange, "Nothing in the latest readings is outside the range printed on its report. Readings with no printed range are not checked.");
+  section("Changed since the previous reading", changes.changed, "No measure has two readings that differ yet.");
+}
+
+export function renderSeries(doc, container, series) {
+  container.replaceChildren();
+  const synthetic = series.points.some((p) => p.provenance.sourceKind === "synthetic");
+  if (synthetic) container.appendChild(h(doc, "p", { class: "synthetic-banner", role: "note" }, SYNTHETIC_NOTICE));
+  container.appendChild(h(doc, "h3", {}, series.unit ? `${series.name} (${series.unit})` : series.name));
+
+  const model = buildChartModel(series.points);
+  if (model.empty) {
+    container.appendChild(h(doc, "p", { class: "small-text" }, series.points.length ? "These are text findings, so there is no line to draw." : "No readings for this measure yet."));
+  } else {
+    container.appendChild(renderTrendChart(doc, model, { name: series.name, unit: series.unit }));
+    container.appendChild(h(doc, "p", { class: "small-text" }, model.bands.length
+      ? "Shaded band: the range printed on each report. It differs between labs, so it can change between readings."
+      : "This report did not print a range, so none is shown."));
+  }
+
+  const rows = h(doc, "tbody");
+  for (const p of series.points) {
+    const prov = p.provenance;
+    const where = prov.sourceKind === "report"
+      ? `Report${prov.page ? `, page ${prov.page}` : ""}`
+      : prov.sourceKind === "integration" ? `Device sync (${prov.integration})` : prov.sourceKind === "synthetic" ? "Synthetic demo" : "Entered by hand";
+    rows.appendChild(h(doc, "tr", {},
+      h(doc, "td", {}, p.observedOn),
+      h(doc, "td", {}, typeof p.value === "number" ? withUnit(p.value, p.unit) : String(p.valueText)),
+      h(doc, "td", {}, p.range?.text || "not printed"),
+      h(doc, "td", {}, where),
+      h(doc, "td", {}, prov.readAt ? prov.readAt.slice(0, 10) : "unknown"),
+      h(doc, "td", {}, typeof prov.confidence === "number" ? `${Math.round(prov.confidence * 100)}%` : "not recorded")));
+  }
+  const table = h(doc, "table", { class: "provenance-table" },
+    h(doc, "caption", {}, "Where each value came from"),
+    h(doc, "thead", {}, h(doc, "tr", {}, ...["Date", "Value", "Printed range", "Source", "Read on", "Read confidence"].map((t) => h(doc, "th", { scope: "col" }, t)))),
+    rows);
+  container.appendChild(table);
+}
+
+export async function initTrends(doc, fetchJson) {
+  const changesEl = doc.getElementById("changesBody");
+  const seriesEl = doc.getElementById("trendDetail");
+  const picker = doc.getElementById("measurePicker");
+  if (!changesEl || !seriesEl || !picker) return;
+
+  const show = async (measureId) => {
+    try {
+      renderSeries(doc, seriesEl, await fetchJson(`/api/measures/${encodeURIComponent(measureId)}/series`));
+      picker.value = measureId;
+    } catch (error) {
+      seriesEl.replaceChildren(h(doc, "p", { class: "small-text" }, error.message || "Could not load this measure."));
+    }
+  };
+
+  picker.onchange = () => picker.value && show(picker.value);
+  try {
+    const [changes, list] = await Promise.all([fetchJson("/api/changes"), fetchJson("/api/measures")]);
+    renderChanges(doc, changesEl, changes, { onSelect: show });
+    picker.replaceChildren(h(doc, "option", { value: "" }, "Choose a measure"),
+      ...list.measures.map((m) => h(doc, "option", { value: m.measureId }, m.name)));
+    if (list.measures.length) await show((changes.outsideRange[0] || changes.changed[0] || changes.measures[0]).measureId);
+    else seriesEl.replaceChildren();
+  } catch (error) {
+    changesEl.replaceChildren(h(doc, "p", { class: "small-text" }, error.message || "Could not load measurements."));
+  }
+}

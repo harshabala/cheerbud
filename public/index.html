@@ -157,6 +157,24 @@
         </div>
       </section>
 
+      <section class="panel" id="changesPanel" aria-labelledby="changesTitle">
+        <div class="panel-title-row">
+          <h2 id="changesTitle">What changed</h2>
+        </div>
+        <p class="small-text">Compared with the previous reading of the same measure. Ranges shown are the ones printed on your reports. This describes numbers; it does not say what they mean. Ask a clinician about any result.</p>
+        <div id="changesBody"></div>
+      </section>
+
+      <section class="panel" id="trendPanel" aria-labelledby="trendTitle">
+        <div class="panel-title-row">
+          <h2 id="trendTitle">Trend</h2>
+          <label class="small-text">Measure
+            <select id="measurePicker"><option value="">Choose a measure</option></select>
+          </label>
+        </div>
+        <div id="trendDetail"></div>
+      </section>
+
       <section class="cards" id="metricCards"></section>
 
       <section class="panel">

@@ -1383,3 +1383,23 @@ textarea::placeholder {
     scroll-behavior: auto !important;
   }
 }
+
+/* Trends and "what changed" */
+.synthetic-banner { margin: 0 0 12px; padding: 8px 12px; border: 1px dashed var(--accent); border-radius: 8px; background: var(--primary-tint); color: var(--text); font-weight: 600; font-size: 0.85rem; }
+.change-list { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 8px; }
+.change-item { width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; text-align: left; padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--bg-elev); color: var(--text); font: inherit; cursor: pointer; }
+.change-item:hover, .change-item:focus-visible { border-color: var(--primary); }
+.change-name { font-weight: 600; }
+.change-value { font-weight: 600; text-align: right; }
+.change-note { grid-column: 1 / -1; color: var(--text-secondary); font-size: 0.85rem; }
+.change-flag { grid-column: 1 / -1; color: var(--danger); font-size: 0.85rem; font-weight: 600; }
+.trend-svg { width: 100%; height: auto; max-width: 720px; display: block; }
+.trend-grid { stroke: var(--border); stroke-width: 1; }
+.trend-axis { fill: var(--muted); font-size: 11px; }
+.trend-band { fill: var(--success-tint); }
+.trend-line { stroke: var(--primary); stroke-width: 2; }
+.trend-dot { fill: var(--primary); stroke: var(--bg-elev); stroke-width: 1.5; }
+.trend-dot-outside { fill: var(--danger); }
+.provenance-table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 0.85rem; }
+.provenance-table caption { text-align: left; color: var(--muted); padding-bottom: 4px; }
+.provenance-table th, .provenance-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }

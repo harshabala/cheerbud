@@ -5,7 +5,7 @@ export default [
   { ignores: ["node_modules/", "dist/", "storage/", "uploads/", "test-tmp/"] },
   js.configs.recommended,
   {
-    files: ["src/**/*.js", "tests/**/*.js", "eslint.config.js"],
+    files: ["src/**/*.js", "tests/**/*.js", "scripts/**/*.js", "eslint.config.js"],
     languageOptions: { globals: globals.node }
   },
   {

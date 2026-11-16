@@ -15,7 +15,7 @@ A local-first health dashboard served by an Express backend and a vanilla JavaSc
 
 ## Stack
 
-Node.js (ES modules), Express 4, multer, bcrypt, Electron 33 + electron-builder, Vitest for tests. State is stored in JSON files (no database).
+Node.js (ES modules), Express 4, multer, bcrypt, Electron 33 + electron-builder, Vitest for tests. Users, report metadata and integrations are stored in JSON files; measured values (a time series per measure, each with provenance) are stored in a local SQLite file, `cheerbud.db`, in the storage directory (`node:sqlite`, Node 22.13 or newer).
 
 ## Quick start
 
