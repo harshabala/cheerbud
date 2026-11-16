@@ -3,9 +3,9 @@ import { createRequire } from "node:module";
 export const MIN_NODE = "22.13";
 
 // Loads node:sqlite synchronously, with a message a person can act on if the runtime lacks it.
-export function loadSqlite() {
+export function loadSqlite(load = () => createRequire(import.meta.url)("node:sqlite")) {
   try {
-    return createRequire(import.meta.url)("node:sqlite");
+    return load();
   } catch (error) {
     throw new Error(
       `CheerBud needs a runtime that provides node:sqlite (Node.js ${MIN_NODE} or newer). ` +

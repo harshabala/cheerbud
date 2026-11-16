@@ -61,6 +61,7 @@ Gaps:
 - **Done when:** the catalogue covers every value in a set of at least ten of the owner's real
   reports.
 - 2026-11-16 (agent): built `src/catalogue/catalogue.json` (v1.0.0, 102 entries, none with a typical range: no source was verified, so none is claimed) and `src/catalogue/index.js` (label and unit resolution, conversions, "unrecognised" for unknown, ambiguous or unit-less rows). Verified with `npx vitest run tests/catalogue`. Not met: the real-reports coverage test needs the owner's reports.
+- 2026-11-16 (agent, catalogue 1.1.0): every unit conversion now records its basis and source (Labcorp SI table, GlobalRPH table, NGSP master equation, or a definition with the NIST SP 811 reference). Factors that differed from the cited tables were changed (cholesterol 38.67 to 38.61, triglycerides 88.57 to 88.5, calcium 4.008 to 4, phosphorus 3.097 to 3.10, magnesium 2.431 to 2.43, free T3 0.651 to 0.649, total T3 65.1 to 64.9, glucose 18.016 to 18.02, iron 5.585 to 5.587, folate 0.4414 to 0.442). Two with no citable source were removed: urea mmol/L and ferritin pmol/L now return unrecognised unit. Exact-value tests added.
 
 ### 2. Extraction you can trust
 - Read every row of a lab report into the catalogue's terms, with the page region it came from
@@ -119,3 +120,8 @@ database migration (1); trends for every repeated test (2); the "what changed" f
 daily and lab data together (1); insights that cite (1); owner accepts the feel (1).
 
 Today: 5 for a working local app with upload, sign-in and sync groundwork.
+
+## Runtime and assets (2026-11-16, agent)
+
+- Fonts are bundled under `public/fonts/` (SIL OFL 1.1, licences in `THIRD_PARTY.md`); `tests/noExternalOrigins.test.js` checks the served page loads from no other origin.
+- `package.json` declares `engines.node >=22.13`; a runtime without `node:sqlite` stops at startup with a message saying so.
