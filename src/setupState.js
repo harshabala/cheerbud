@@ -25,9 +25,10 @@ function isLegacyV1State(state) {
   );
 }
 
-// Reads the raw state file (before the store validates or migrates it) to
-// decide whether first-run setup or a legacy v1 import is needed.
-export function createSetupState(stateFile) {
+// Decides whether first-run setup or a legacy v1 import is needed. Users live in the identity
+// store; the old app-state.json is only read to find a legacy v1 file that still needs importing
+// (a v2 file is moved into the stores by migrateLegacyStorage at startup).
+export function createSetupState(stateFile, { store }) {
   async function readRawStateFile() {
     try {
       return JSON.parse(await fs.readFile(stateFile, "utf8"));
@@ -39,34 +40,18 @@ export function createSetupState(stateFile) {
     }
   }
 
-  function sanitizeUsersForClient(users = {}) {
-    return Object.values(users).map(({ pinHash, ...publicUser }) => publicUser);
-  }
-
   async function getSetupSnapshot() {
+    const users = await store.getUsers();
+    if (users.length > 0) {
+      return { hasUsers: true, hasLegacyData: false, users };
+    }
+
     const rawState = await readRawStateFile();
-
-    if (isV2State(rawState)) {
-      return {
-        hasUsers: Object.keys(rawState.users).length > 0,
-        hasLegacyData: false,
-        users: sanitizeUsersForClient(rawState.users)
-      };
-    }
-
     if (isLegacyV1State(rawState)) {
-      return {
-        hasUsers: false,
-        hasLegacyData: true,
-        users: []
-      };
+      return { hasUsers: false, hasLegacyData: true, users: [] };
     }
 
-    return {
-      hasUsers: false,
-      hasLegacyData: false,
-      users: []
-    };
+    return { hasUsers: false, hasLegacyData: false, users: [] };
   }
 
   return { readRawStateFile, getSetupSnapshot };

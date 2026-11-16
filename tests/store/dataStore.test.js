@@ -117,7 +117,7 @@ describe("dataStore v2", () => {
     ).rejects.toThrow("Maximum of 6 users");
   });
 
-  test("atomic write preserves state on failure", async () => {
+  test("a stray or corrupt app-state.json next to the databases is ignored and state is kept", async () => {
     const { createDataStore } = await import("../../src/store/dataStore.js");
     const store = createDataStore({ storageDir: tmpDir });
     const user = await store.createUser({ name: "Test", pinHash: "hash" });
@@ -127,6 +127,7 @@ describe("dataStore v2", () => {
 
     const recovered = await store.getState();
     expect(recovered.users[user.id].name).toBe("Test");
+    expect(await fs.readFile(stateFile, "utf8")).toBe("corrupted json {{{");
   });
 
   test("recordFailedLogin locks after 5 attempts", async () => {

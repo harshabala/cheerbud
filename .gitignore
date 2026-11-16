@@ -19,3 +19,9 @@ test-tmp/
 cheerbud.db
 cheerbud.db-wal
 cheerbud.db-shm
+identity.db
+identity.db-wal
+identity.db-shm
+records.db
+records.db-wal
+records.db-shm

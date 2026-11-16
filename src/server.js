@@ -10,8 +10,7 @@ import { createSessionStore } from "./auth/sessionStore.js";
 import { createRequireSession, createRequireAdmin } from "./auth/middleware.js";
 import { createRateLimiter } from "./auth/rateLimit.js";
 import { createDataStore } from "./store/dataStore.js";
-import { createMeasureStore } from "./store/measureStore.js";
-import { migrateJsonToDb, reconcileState } from "./store/migrateJsonToDb.js";
+import { migrateLegacyStorage } from "./store/migrateLegacyStorage.js";
 import { createSetupState } from "./setupState.js";
 import { createSyncScheduler } from "./syncScheduler.js";
 import { apiNotFound, errorHandler, requireRateLimit, securityHeaders } from "./http/middleware.js";
@@ -46,25 +45,25 @@ const ocrCacheDir = path.join(configuredStorageDir, "ocr-cache");
 await fs.mkdir(uploadsDir, { recursive: true });
 await fs.mkdir(ocrCacheDir, { recursive: true });
 
-const store = createDataStore({ storageDir: configuredStorageDir, uploadsDir });
+const isDirectRun = process.argv[1] && path.resolve(process.argv[1]) === __filename;
 
-// The time-series database. If node:sqlite is unavailable the app still runs on the
-// JSON store; chart endpoints then answer 503.
-let measureStore = null;
+let store;
 try {
-  measureStore = await createMeasureStore({ dbPath: path.join(configuredStorageDir, "cheerbud.db") });
+  store = createDataStore({ storageDir: configuredStorageDir, uploadsDir });
 } catch (error) {
-  console.warn(`[measures] Time-series database unavailable: ${error.message}`);
+  // The most likely cause is a runtime without node:sqlite; the message says what to do.
+  console.error(`[startup] ${error.message}`);
+  if (isDirectRun) process.exit(1);
+  throw error;
 }
+// Observation API (user id in, records file keyed by opaque subject id).
+const measureStore = store.measures;
 
-const setupState = createSetupState(path.join(configuredStorageDir, "app-state.json"));
+const setupState = createSetupState(path.join(configuredStorageDir, "app-state.json"), { store });
 const syncScheduler = createSyncScheduler({
   store,
   configFile: path.join(configuredStorageDir, "sync-config.json"),
-  intervalMs: Number(process.env.CHEERBUD_SYNC_INTERVAL_MS || 5 * 60 * 1000),
-  onStateReplaced: async (state) => {
-    if (measureStore) reconcileState(measureStore, state, { prune: true });
-  }
+  intervalMs: Number(process.env.CHEERBUD_SYNC_INTERVAL_MS || 5 * 60 * 1000)
 });
 
 const PEPPER = process.env.CHEERBUD_PEPPER || "dev-pepper-change-in-production-32chars!";
@@ -128,7 +127,7 @@ registerAuthRoutes(app, ctx);
 app.use(express.static(publicDir));
 
 app.use(
-  ["/api/dashboard", "/api/reports", "/api/users", "/api/insights", "/api/sync", "/api/export", "/api/import", "/api/integrations", "/api/measures", "/api/changes"],
+  ["/api/dashboard", "/api/reports", "/api/users", "/api/insights", "/api/sync", "/api/export", "/api/import", "/api/integrations", "/api/measures", "/api/changes", "/api/storage"],
   requireSession
 );
 
@@ -170,13 +169,19 @@ async function init() {
     console.log("[init] No users found — onboarding needed");
   }
 
-  if (measureStore) {
-    try {
-      const result = await migrateJsonToDb({ storageDir: configuredStorageDir, measureStore });
-      if (result.status === "ok" && result.inserted > 0) console.log(`[init] Imported ${result.inserted} values into the time-series database.`);
-    } catch (error) {
-      console.warn(`[init] JSON to database import failed: ${error.message}`);
+  try {
+    const result = await migrateLegacyStorage({ storageDir: configuredStorageDir, store });
+    if (result.status === "ok") {
+      console.log(`[init] Moved ${result.users} user(s), ${result.reports} report(s) and ${result.observations + result.copiedObservations} value(s) into identity.db and records.db. Originals are untouched; copies are in backups/pre-split/.`);
     }
+  } catch (error) {
+    console.error(`[init] Moving the old JSON data into the new stores failed: ${error.message}`);
+    throw error;
+  }
+
+  const orphans = await store.getOrphans();
+  if (orphans.length) {
+    console.warn(`[init] ${orphans.length} record set(s) in records.db belong to no user in identity.db. They are hidden and left untouched (subject ids: ${orphans.map((o) => o.subjectId).join(", ")}).`);
   }
 
   await syncScheduler.start();
@@ -206,8 +211,6 @@ export async function startServer({ port = preferredPort, maxFallbacks = 20, hos
 }
 
 export { app };
-
-const isDirectRun = process.argv[1] && path.resolve(process.argv[1]) === __filename;
 
 if (isDirectRun) {
   startServer({ port: preferredPort }).catch((error) => {

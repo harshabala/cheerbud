@@ -56,3 +56,27 @@ describe("measure routes", () => {
     } finally { await server.stop(); }
   });
 });
+
+describe("orphaned records", () => {
+  test("records with no mapped user are hidden from everyone, reported to the admin, and kept", async () => {
+    const { createDataStore } = await import("../src/store/dataStore.js");
+    const storageDir = await createTempDir("cheerbud-orphans-");
+    dirs.push(storageDir);
+    const pre = createDataStore({ storageDir });
+    pre.records.addReport("orphan-subject-1", { id: "stray-report", analysis: {} });
+    pre.close();
+
+    const server = await startTestServer({ storageDir });
+    try {
+      const owner = await setupOwner(server, { pin: "2468" });
+      const sid = await login(server, { userId: owner.id, pin: "2468" });
+      const h = { "x-session-id": sid };
+      const dash = await (await server.request("/api/dashboard", { headers: h })).json();
+      expect(dash.reports).toEqual([]);
+      const status = await (await server.request("/api/storage/status", { headers: h })).json();
+      expect(status.orphanedRecordSets).toEqual([{ subjectId: "orphan-subject-1", reports: 1, observations: 0 }]);
+      const exported = await (await server.request("/api/export", { headers: h })).json();
+      expect(exported.records.tables.reports.map((r) => r.id)).toEqual(["stray-report"]);
+    } finally { await server.stop(); }
+  });
+});

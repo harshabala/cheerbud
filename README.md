@@ -15,7 +15,7 @@ A local-first health dashboard served by an Express backend and a vanilla JavaSc
 
 ## Stack
 
-Node.js (ES modules), Express 4, multer, bcrypt, Electron 33 + electron-builder, Vitest for tests. Users, report metadata and integrations are stored in JSON files; measured values (a time series per measure, each with provenance) are stored in a local SQLite file, `cheerbud.db`, in the storage directory (`node:sqlite`, Node 22.13 or newer).
+Node.js (ES modules), Express 4, multer, bcrypt, Electron 33 + electron-builder, Vitest for tests. Data lives in two local SQLite files in the storage directory (`node:sqlite`, Node 22.13 or newer): `identity.db` (users, PIN hashes, settings, tokens) and `records.db` (report metadata, measurements with provenance, integration data), joined only by an opaque id. See `docs/adr/0001-split-identity-and-records-stores.md`. An older `app-state.json` and `cheerbud.db` are imported once at startup and left untouched, with copies in `backups/pre-split/`.
 
 ## Quick start
 

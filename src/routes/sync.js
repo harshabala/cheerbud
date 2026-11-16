@@ -1,13 +1,12 @@
-import { reconcileState } from "../store/migrateJsonToDb.js";
 import { auditLog } from "../auth/auditLog.js";
 import { isV2State } from "../setupState.js";
 import { detectICloudDrivePath, getSyncPath, readRemoteState } from "../services/syncService.js";
 
-export function registerSyncRoutes(app, { store, measureStore, syncScheduler, rateLimiters, requireRateLimit, requireAdmin }) {
+export function registerSyncRoutes(app, { store, syncScheduler, rateLimiters, requireRateLimit, requireAdmin }) {
   app.get("/api/sync/status", async (req, res) => {
     const config = await syncScheduler.getConfig();
     const syncDir = await getSyncPath({ syncProvider: config.provider });
-    const remote = syncDir ? await readRemoteState(syncDir) : null;
+    const remote = syncDir ? await readRemoteState(syncDir, "identity.json") : null;
 
     res.json({
       enabled: config.enabled,
@@ -53,18 +52,40 @@ export function registerSyncRoutes(app, { store, measureStore, syncScheduler, ra
     });
   });
 
+  // Export and import carry both stores in one bundle: { format, version: 3, identity, records }.
   app.get("/api/export", requireRateLimit(rateLimiters.default), requireAdmin, async (req, res) => {
-    const state = await store.getState();
+    const bundle = {
+      format: "cheerbud-export",
+      version: 3,
+      identity: await store.exportIdentity(),
+      records: await store.exportRecords()
+    };
 
     await auditLog({ type: "EXPORT", adminUserId: req.userId });
 
-    res.json(state);
+    res.json(bundle);
   });
 
   app.post("/api/import", requireRateLimit(rateLimiters.patchUser), requireAdmin, async (req, res) => {
-    const { state } = req.body || {};
+    const { bundle, state } = req.body || {};
+
+    if (bundle !== undefined) {
+      if (!bundle || typeof bundle !== "object" || bundle.format !== "cheerbud-export" || bundle.version !== 3) {
+        return res.status(400).json({ error: "Invalid bundle format" });
+      }
+      try {
+        await store.importIdentity(bundle.identity);
+        await store.importRecords(bundle.records);
+      } catch (error) {
+        return res.status(400).json({ error: error.message });
+      }
+      await auditLog({ type: "IMPORT", adminUserId: req.userId });
+      return res.json({ ok: true });
+    }
+
+    // Older exports: a single v2 state object.
     if (!state || typeof state !== "object") {
-      return res.status(400).json({ error: "state object required" });
+      return res.status(400).json({ error: "bundle or state object required" });
     }
 
     if (!isV2State(state)) {
@@ -79,10 +100,14 @@ export function registerSyncRoutes(app, { store, measureStore, syncScheduler, ra
     }
 
     await store.saveState(state);
-    if (measureStore) reconcileState(measureStore, state, { prune: true });
 
     await auditLog({ type: "IMPORT", adminUserId: req.userId });
 
     res.json({ ok: true });
+  });
+
+  // Records that belong to no user in this identity file: counts and opaque ids only.
+  app.get("/api/storage/status", requireRateLimit(rateLimiters.default), requireAdmin, async (_req, res) => {
+    res.json({ orphanedRecordSets: await store.getOrphans() });
   });
 }

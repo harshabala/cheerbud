@@ -75,13 +75,18 @@ describe("server setup and data flows", () => {
       });
 
       const user = await setupOwner(server, { name: "Migrated Owner", pin: "4321" });
-      const state = JSON.parse(await fs.readFile(path.join(storageDir, "app-state.json"), "utf8"));
+      const sessionId = await login(server, { userId: user.id, pin: "4321" });
+      const exported = await (await server.request("/api/export", { headers: { "x-session-id": sessionId } })).json();
+      const idTables = exported.identity.tables;
+      const recTables = exported.records.tables;
 
-      expect(state.version).toBe(2);
-      expect(state.users[user.id]).toBeDefined();
-      expect(state.users[user.id].pinHash).toMatch(/^\$2/);
-      expect(state.userData[user.id].reports).toHaveLength(1);
-      expect(state.userData[user.id].integrations.googleFit.connected).toBe(true);
+      expect(exported.version).toBe(3);
+      expect(idTables.users.find((u) => u.id === user.id)).toBeDefined();
+      expect(idTables.users.find((u) => u.id === user.id).pin_hash).toMatch(/^\$2/);
+      expect(recTables.reports).toHaveLength(1);
+      const subjectId = idTables.user_map.find((m) => m.user_id === user.id).subject_id;
+      const googleFit = recTables.integration_state.find((i) => i.subject_id === subjectId && i.name === "googleFit");
+      expect(JSON.parse(googleFit.doc).connected).toBe(true);
     } finally {
       await server.stop();
     }
@@ -145,7 +150,7 @@ describe("server setup and data flows", () => {
       });
       expect(exportResponse.status).toBe(200);
       const exportedState = await exportResponse.json();
-      expect(exportedState.users[sourceUser.id].pinHash).toMatch(/^\$2/);
+      expect(exportedState.identity.tables.users.find((u) => u.id === sourceUser.id).pin_hash).toMatch(/^\$2/);
 
       const targetUser = await setupOwner(targetServer, { name: "Target Owner", pin: "2222" });
       const targetSessionId = await login(targetServer, { userId: targetUser.id, pin: "2222" });
@@ -156,7 +161,7 @@ describe("server setup and data flows", () => {
           "Content-Type": "application/json",
           "x-session-id": targetSessionId
         },
-        body: JSON.stringify({ state: exportedState })
+        body: JSON.stringify({ bundle: exportedState })
       });
       expect(importResponse.status).toBe(200);
 
@@ -201,8 +206,8 @@ describe("server setup and data flows", () => {
 
     try {
       await waitFor(async () => {
-        const remoteState = path.join(mobileDocsDir, "app-state.json");
-        await fs.access(remoteState);
+        await fs.access(path.join(mobileDocsDir, "identity.json"));
+        await fs.access(path.join(mobileDocsDir, "records.json"));
         return true;
       });
     } finally {

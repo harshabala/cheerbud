@@ -35,9 +35,9 @@ export async function ensureSyncDir(syncDir) {
   await fs.mkdir(path.join(syncDir, CONFLICTS_FOLDER), { recursive: true });
 }
 
-export async function readRemoteState(syncDir) {
+export async function readRemoteState(syncDir, fileName = SYNC_FILENAME) {
   if (!syncDir) return null;
-  const syncPath = path.join(syncDir, SYNC_FILENAME);
+  const syncPath = path.join(syncDir, fileName);
   try {
     const stat = await fs.stat(syncPath);
     const content = await fs.readFile(syncPath, "utf8");
@@ -49,20 +49,20 @@ export async function readRemoteState(syncDir) {
   }
 }
 
-export async function writeRemoteState(syncDir, state) {
+export async function writeRemoteState(syncDir, state, fileName = SYNC_FILENAME) {
   if (!syncDir) return;
-  const syncPath = path.join(syncDir, SYNC_FILENAME);
+  const syncPath = path.join(syncDir, fileName);
   const tmpPath = `${syncPath}.tmp`;
   const serialized = JSON.stringify(state, null, 2);
   await fs.writeFile(tmpPath, serialized, "utf8");
   await fs.rename(tmpPath, syncPath);
 }
 
-export async function saveConflict(syncDir, conflictedState, localTimestamp, remoteTimestamp) {
+export async function saveConflict(syncDir, conflictedState, localTimestamp, remoteTimestamp, fileName = SYNC_FILENAME) {
   if (!syncDir) return;
   const conflictsDir = path.join(syncDir, CONFLICTS_FOLDER);
   const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
-  const conflictName = `app-state.conflict.${timestamp}.json`;
+  const conflictName = `${path.basename(fileName, ".json")}.conflict.${timestamp}.json`;
   const conflictPath = path.join(conflictsDir, conflictName);
   await fs.writeFile(conflictPath, JSON.stringify({
     conflictedAt: new Date().toISOString(),
@@ -72,20 +72,20 @@ export async function saveConflict(syncDir, conflictedState, localTimestamp, rem
   }, null, 2), "utf8");
 }
 
-export async function syncState({ localState, localTimestamp, syncDir }) {
+export async function syncState({ localState, localTimestamp, syncDir, fileName = SYNC_FILENAME }) {
   if (!syncDir) return { action: "none", state: localState };
   await ensureSyncDir(syncDir);
-  const remote = await readRemoteState(syncDir);
+  const remote = await readRemoteState(syncDir, fileName);
   if (!remote) {
-    await writeRemoteState(syncDir, localState);
+    await writeRemoteState(syncDir, localState, fileName);
     return { action: "pushed", state: localState };
   }
   const remoteTime = new Date(remote.modifiedAt).getTime();
   if (localTimestamp > remoteTime) {
-    await writeRemoteState(syncDir, localState);
+    await writeRemoteState(syncDir, localState, fileName);
     return { action: "pushed", state: localState };
   } else if (remoteTime > localTimestamp) {
-    await saveConflict(syncDir, localState, localTimestamp, remoteTime);
+    await saveConflict(syncDir, localState, localTimestamp, remoteTime, fileName);
     return { action: "pulled", state: remote.content };
   }
   return { action: "none", state: localState };
