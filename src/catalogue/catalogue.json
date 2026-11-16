@@ -1,10 +1,16 @@
 {
   "schema_version": 1,
-  "catalogue_version": "1.0.0",
+  "catalogue_version": "1.1.0",
   "updated": "2026-11-16",
   "description": "Local catalogue of measurable lab tests and daily readings. Contains names, aliases, units and conversions only. It deliberately holds no reference ranges as medical truth: the range printed on the report is preferred. A typical_range may appear only with a cited public source and is a fallback that varies by lab, age and sex.",
-  "conversion_rule": "canonical_value = value_in_other_unit * factor + offset (offset defaults to 0)",
+  "conversion_rule": "canonical_value = value_in_other_unit * factor + offset (offset defaults to 0). Every conversion carries basis 'table' (a factor from a cited table) or 'definition' (follows from the units); table factors name their source in 'sources'.",
   "typical_range_rule": "null unless a cited public source is given as {low, high, unit, source:{title,url}, note}; a fallback only.",
+  "sources": {
+    "labcorp": {"title":"Labcorp, SI Unit Conversion Table for Lab Results","url":"https://www.labcorp.com/test-menu/resources/si-unit-conversion-table"},
+    "globalrph": {"title":"GlobalRPH, Conventional and SI unit Converter for common lab values","url":"https://globalrph.com/medcalcs/conventional-and-si-unit-converter-updated/"},
+    "ngsp": {"title":"NGSP, IFCC Standardization of HbA1c (master equation, Clin Chem 2005;51:681-3)","url":"https://ngsp.org/ifccngsp.asp"},
+    "nist": {"title":"NIST SP 811, Guide for the Use of the SI, Appendix B.8","url":"https://www.nist.gov/pml/special-publication-811/nist-guide-si-appendix-b-conversion-factors/nist-guide-si-appendix-b8"}
+  },
   "units": {
     "g/dL": {"variants":["g/dl","gm/dl","gms/dl","gm%","g%","gm/100ml","g/100ml","gram/dl","grams/dl"]},
     "g/L": {"variants":["g/l","gm/l"]},
@@ -60,7 +66,7 @@
       "value_type": "number",
       "unit": "g/dL",
       "aliases": ["haemoglobin","hb","hgb","hb percent","hemoglobin hb","haemoglobin hb","haemoglobin level","hemoglobin level"],
-      "conversions": [{"unit":"g/L","factor":0.1}],
+      "conversions": [{"unit":"g/L","factor":0.1,"basis":"table","ref":"globalrph","note":"Hemoglobin g/dL x 10 = g/L"}],
       "typical_range": null
     },
     {
@@ -71,7 +77,7 @@
       "value_type": "number",
       "unit": "10^6/uL",
       "aliases": ["rbc count","rbc","total rbc count","red blood cell count","red blood cells","red cell count","erythrocyte count","erythrocytes","total red blood cell count","rbc count total"],
-      "conversions": [{"unit":"10^12/L","factor":1}],
+      "conversions": [{"unit":"10^12/L","factor":1,"basis":"table","ref":"globalrph","note":"RBC x10^6/uL = x10^12/L"}],
       "typical_range": null
     },
     {
@@ -82,7 +88,7 @@
       "value_type": "number",
       "unit": "10^3/uL",
       "aliases": ["total leucocyte count","total leukocyte count","tlc","wbc","wbc count","total wbc count","white blood cell count","white blood cells","leucocyte count","leukocyte count","leucocytes","leukocytes","total white cell count","total wbc"],
-      "conversions": [{"unit":"/uL","factor":0.001},{"unit":"10^9/L","factor":1}],
+      "conversions": [{"unit":"/uL","factor":0.001,"basis":"definition","note":"cells per uL x 0.001 = x10^3/uL"},{"unit":"10^9/L","factor":1,"basis":"table","ref":"globalrph","note":"WBC x10^3/uL = x10^9/L"}],
       "typical_range": null
     },
     {
@@ -93,7 +99,7 @@
       "value_type": "number",
       "unit": "10^3/uL",
       "aliases": ["platelet count","platelets","plt","platelet count plt","thrombocyte count","thrombocytes","platelet"],
-      "conversions": [{"unit":"lakh/uL","factor":100},{"unit":"/uL","factor":0.001},{"unit":"10^9/L","factor":1}],
+      "conversions": [{"unit":"lakh/uL","factor":100,"basis":"definition","note":"1 lakh = 100,000, so 1 lakh/uL = 100 x10^3/uL"},{"unit":"/uL","factor":0.001,"basis":"definition","note":"cells per uL x 0.001 = x10^3/uL"},{"unit":"10^9/L","factor":1,"basis":"table","ref":"globalrph","note":"Platelets x10^3/uL = x10^9/L"}],
       "typical_range": null
     },
     {
@@ -104,7 +110,7 @@
       "value_type": "number",
       "unit": "%",
       "aliases": ["haematocrit","hct","pcv","packed cell volume","hematocrit pcv","haematocrit pcv","hematocrit hct","pcv packed cell volume","packed cell volume pcv"],
-      "conversions": [{"unit":"L/L","factor":100}],
+      "conversions": [{"unit":"L/L","factor":100,"basis":"definition","note":"fraction of 1 to percent"}],
       "typical_range": null
     },
     {
@@ -137,7 +143,7 @@
       "value_type": "number",
       "unit": "g/dL",
       "aliases": ["mchc","mean corpuscular hemoglobin concentration","mean corpuscular haemoglobin concentration","mean corpuscular haemoglobin conc","mean corpuscular hemoglobin conc","mean cell haemoglobin concentration","mean corpuscular haemoglobin concentration mchc"],
-      "conversions": [{"unit":"g/L","factor":0.1},{"unit":"%","factor":1}],
+      "conversions": [{"unit":"g/L","factor":0.1,"basis":"table","ref":"globalrph","note":"g/dL x 10 = g/L"},{"unit":"%","factor":1,"basis":"definition","note":"g/100 mL is printed as % by some labs; same number"}],
       "typical_range": null,
       "note": "Some Indian labs print MCHC in % rather than g/dL; the numbers are the same."
     },
@@ -215,7 +221,7 @@
       "value_type": "number",
       "unit": "10^3/uL",
       "aliases": ["absolute neutrophil count","anc","abs neutrophil count","neutrophils absolute","absolute neutrophils","neutrophils","neutrophil count","absolute neutrophil count anc"],
-      "conversions": [{"unit":"/uL","factor":0.001},{"unit":"10^9/L","factor":1}],
+      "conversions": [{"unit":"/uL","factor":0.001,"basis":"definition","note":"cells per uL x 0.001 = x10^3/uL"},{"unit":"10^9/L","factor":1,"basis":"table","ref":"globalrph","note":"WBC x10^3/uL = x10^9/L"}],
       "typical_range": null
     },
     {
@@ -237,7 +243,7 @@
       "value_type": "number",
       "unit": "10^3/uL",
       "aliases": ["absolute lymphocyte count","alc","abs lymphocyte count","lymphocytes absolute","absolute lymphocytes","lymphocytes","lymphocyte count","absolute lymphocyte count alc"],
-      "conversions": [{"unit":"/uL","factor":0.001},{"unit":"10^9/L","factor":1}],
+      "conversions": [{"unit":"/uL","factor":0.001,"basis":"definition","note":"cells per uL x 0.001 = x10^3/uL"},{"unit":"10^9/L","factor":1,"basis":"table","ref":"globalrph","note":"WBC x10^3/uL = x10^9/L"}],
       "typical_range": null
     },
     {
@@ -259,7 +265,7 @@
       "value_type": "number",
       "unit": "10^3/uL",
       "aliases": ["absolute monocyte count","amc","abs monocyte count","monocytes absolute","absolute monocytes","monocytes","monocyte count"],
-      "conversions": [{"unit":"/uL","factor":0.001},{"unit":"10^9/L","factor":1}],
+      "conversions": [{"unit":"/uL","factor":0.001,"basis":"definition","note":"cells per uL x 0.001 = x10^3/uL"},{"unit":"10^9/L","factor":1,"basis":"table","ref":"globalrph","note":"WBC x10^3/uL = x10^9/L"}],
       "typical_range": null
     },
     {
@@ -281,7 +287,7 @@
       "value_type": "number",
       "unit": "10^3/uL",
       "aliases": ["absolute eosinophil count","aec","abs eosinophil count","eosinophils absolute","absolute eosinophils","eosinophils","eosinophil count","absolute eosinophil count aec"],
-      "conversions": [{"unit":"/uL","factor":0.001},{"unit":"10^9/L","factor":1}],
+      "conversions": [{"unit":"/uL","factor":0.001,"basis":"definition","note":"cells per uL x 0.001 = x10^3/uL"},{"unit":"10^9/L","factor":1,"basis":"table","ref":"globalrph","note":"WBC x10^3/uL = x10^9/L"}],
       "typical_range": null
     },
     {
@@ -303,7 +309,7 @@
       "value_type": "number",
       "unit": "10^3/uL",
       "aliases": ["absolute basophil count","abs basophil count","basophils absolute","absolute basophils","basophils","basophil count"],
-      "conversions": [{"unit":"/uL","factor":0.001},{"unit":"10^9/L","factor":1}],
+      "conversions": [{"unit":"/uL","factor":0.001,"basis":"definition","note":"cells per uL x 0.001 = x10^3/uL"},{"unit":"10^9/L","factor":1,"basis":"table","ref":"globalrph","note":"WBC x10^3/uL = x10^9/L"}],
       "typical_range": null
     },
     {
@@ -325,7 +331,7 @@
       "value_type": "number",
       "unit": "mg/dL",
       "aliases": ["total cholesterol","cholesterol","cholesterol total","serum cholesterol","t cholesterol","tc","cholesterol - total","total cholesterol tc","cholesterol, total","total chol"],
-      "conversions": [{"unit":"mmol/L","factor":38.67}],
+      "conversions": [{"unit":"mmol/L","factor":38.61,"basis":"table","ref":"labcorp","note":"Cholesterol mmol/L to mg/dL: 38.61 (Labcorp; GlobalRPH lists 0.0259 mmol/L per mg/dL)"}],
       "typical_range": null
     },
     {
@@ -336,7 +342,7 @@
       "value_type": "number",
       "unit": "mg/dL",
       "aliases": ["hdl cholesterol","hdl-c","hdl","hdl chol","cholesterol hdl","hdl cholesterol direct","h d l cholesterol","hdl c","hdl-cholesterol","good cholesterol","hdl cholesterol (direct)"],
-      "conversions": [{"unit":"mmol/L","factor":38.67}],
+      "conversions": [{"unit":"mmol/L","factor":38.61,"basis":"table","ref":"labcorp","note":"Cholesterol mmol/L to mg/dL: 38.61 (Labcorp; GlobalRPH lists 0.0259 mmol/L per mg/dL)"}],
       "typical_range": null
     },
     {
@@ -347,7 +353,7 @@
       "value_type": "number",
       "unit": "mg/dL",
       "aliases": ["ldl cholesterol","ldl-c","ldl","ldl chol","cholesterol ldl","ldl cholesterol direct","ldl cholesterol calculated","l d l cholesterol","ldl c","ldl-cholesterol","ldl cholesterol (direct)","ldl cholesterol (calculated)","bad cholesterol"],
-      "conversions": [{"unit":"mmol/L","factor":38.67}],
+      "conversions": [{"unit":"mmol/L","factor":38.61,"basis":"table","ref":"labcorp","note":"Cholesterol mmol/L to mg/dL: 38.61 (Labcorp; GlobalRPH lists 0.0259 mmol/L per mg/dL)"}],
       "typical_range": null
     },
     {
@@ -358,7 +364,7 @@
       "value_type": "number",
       "unit": "mg/dL",
       "aliases": ["vldl cholesterol","vldl","vldl-c","vldl cholesterol calculated","v l d l cholesterol","vldl c","vldl cholesterol (calculated)"],
-      "conversions": [{"unit":"mmol/L","factor":38.67}],
+      "conversions": [{"unit":"mmol/L","factor":38.61,"basis":"table","ref":"labcorp","note":"Cholesterol mmol/L to mg/dL: 38.61 (Labcorp; GlobalRPH lists 0.0259 mmol/L per mg/dL)"}],
       "typical_range": null
     },
     {
@@ -369,7 +375,7 @@
       "value_type": "number",
       "unit": "mg/dL",
       "aliases": ["triglycerides","triglyceride","tg","tgl","serum triglycerides","triglycerides tg","triglycerides, serum"],
-      "conversions": [{"unit":"mmol/L","factor":88.57}],
+      "conversions": [{"unit":"mmol/L","factor":88.5,"basis":"table","ref":"labcorp","note":"Triglycerides mmol/L to mg/dL: 88.5 (Labcorp; GlobalRPH 0.0113 mmol/L per mg/dL)"}],
       "typical_range": null
     },
     {
@@ -380,7 +386,7 @@
       "value_type": "number",
       "unit": "mg/dL",
       "aliases": ["non hdl cholesterol","non-hdl cholesterol","non hdl","non-hdl","non hdl chol","non hdl cholesterol calculated"],
-      "conversions": [{"unit":"mmol/L","factor":38.67}],
+      "conversions": [{"unit":"mmol/L","factor":38.61,"basis":"table","ref":"labcorp","note":"Cholesterol mmol/L to mg/dL: 38.61 (Labcorp; GlobalRPH lists 0.0259 mmol/L per mg/dL)"}],
       "typical_range": null
     },
     {
@@ -468,7 +474,7 @@
       "value_type": "number",
       "unit": "mg/dL",
       "aliases": ["total bilirubin","bilirubin total","bilirubin - total","t bilirubin","s bilirubin total","serum bilirubin total","bilirubin, total","total bilirubin (tbil)","bilirubin total serum","tbil"],
-      "conversions": [{"unit":"umol/L","factor":0.0585}],
+      "conversions": [{"unit":"umol/L","factor":0.0585,"basis":"table","ref":"labcorp","note":"Bilirubin umol/L to mg/dL: 0.0585"}],
       "typical_range": null
     },
     {
@@ -479,7 +485,7 @@
       "value_type": "number",
       "unit": "mg/dL",
       "aliases": ["direct bilirubin","bilirubin direct","conjugated bilirubin","d bilirubin","bilirubin - direct","bilirubin, direct","serum bilirubin direct","bilirubin conjugated","dbil"],
-      "conversions": [{"unit":"umol/L","factor":0.0585}],
+      "conversions": [{"unit":"umol/L","factor":0.0585,"basis":"table","ref":"labcorp","note":"Bilirubin umol/L to mg/dL: 0.0585"}],
       "typical_range": null
     },
     {
@@ -490,7 +496,7 @@
       "value_type": "number",
       "unit": "mg/dL",
       "aliases": ["indirect bilirubin","bilirubin indirect","unconjugated bilirubin","i bilirubin","bilirubin - indirect","bilirubin, indirect","serum bilirubin indirect","bilirubin unconjugated"],
-      "conversions": [{"unit":"umol/L","factor":0.0585}],
+      "conversions": [{"unit":"umol/L","factor":0.0585,"basis":"table","ref":"labcorp","note":"Bilirubin umol/L to mg/dL: 0.0585"}],
       "typical_range": null
     },
     {
@@ -501,7 +507,7 @@
       "value_type": "number",
       "unit": "g/dL",
       "aliases": ["total protein","protein total","serum protein","proteins total","total proteins","protein, total","total protein serum","serum total protein"],
-      "conversions": [{"unit":"g/L","factor":0.1}],
+      "conversions": [{"unit":"g/L","factor":0.1,"basis":"table","ref":"globalrph","note":"Protein g/dL x 10 = g/L"}],
       "typical_range": null
     },
     {
@@ -512,7 +518,7 @@
       "value_type": "number",
       "unit": "g/dL",
       "aliases": ["albumin","serum albumin","albumin serum","albumin, serum","albumin (serum)","s albumin"],
-      "conversions": [{"unit":"g/L","factor":0.1}],
+      "conversions": [{"unit":"g/L","factor":0.1,"basis":"table","ref":"labcorp","note":"Albumin g/L to g/dL: 0.10"}],
       "typical_range": null
     },
     {
@@ -523,7 +529,7 @@
       "value_type": "number",
       "unit": "g/dL",
       "aliases": ["globulin","serum globulin","globulin serum","globulin, serum","globulin (calculated)","s globulin"],
-      "conversions": [{"unit":"g/L","factor":0.1}],
+      "conversions": [{"unit":"g/L","factor":0.1,"basis":"table","ref":"globalrph","note":"Protein g/dL x 10 = g/L"}],
       "typical_range": null
     },
     {
@@ -545,7 +551,7 @@
       "value_type": "number",
       "unit": "mg/dL",
       "aliases": ["creatinine","serum creatinine","s creatinine","creatinine serum","creatinine - serum","creatinine, serum","creatinine (serum)","creat"],
-      "conversions": [{"unit":"umol/L","factor":0.011312}],
+      "conversions": [{"unit":"umol/L","factor":0.011312,"basis":"table","ref":"globalrph","note":"Creatinine mg/dL x 88.4 = umol/L; factor is 1/88.4 (Labcorp 0.0113)"}],
       "typical_range": null
     },
     {
@@ -556,9 +562,9 @@
       "value_type": "number",
       "unit": "mg/dL",
       "aliases": ["urea","blood urea","serum urea","urea serum","urea, serum","urea (serum)","s urea"],
-      "conversions": [{"unit":"mmol/L","factor":6.006}],
+      "conversions": [],
       "typical_range": null,
-      "note": "Urea, not urea nitrogen; BUN is a separate measure."
+      "note": "Urea, not urea nitrogen; BUN is a separate measure. No cited mmol/L factor, so no conversion is offered."
     },
     {
       "id": "bun",
@@ -568,7 +574,7 @@
       "value_type": "number",
       "unit": "mg/dL",
       "aliases": ["bun","blood urea nitrogen","urea nitrogen","bun (blood urea nitrogen)","blood urea nitrogen bun","urea nitrogen blood","bun blood urea nitrogen"],
-      "conversions": [{"unit":"mmol/L","factor":2.801}],
+      "conversions": [{"unit":"mmol/L","factor":2.801,"basis":"table","ref":"globalrph","note":"Urea nitrogen mg/dL x 0.357 = mmol/L; factor is 1/0.357 (Labcorp 2.80)"}],
       "typical_range": null,
       "note": "Factor converts urea in mmol/L to BUN in mg/dL."
     },
@@ -591,7 +597,7 @@
       "value_type": "number",
       "unit": "mg/dL",
       "aliases": ["uric acid","serum uric acid","s uric acid","uric acid serum","uric acid, serum","uric acid (serum)"],
-      "conversions": [{"unit":"umol/L","factor":0.016812}],
+      "conversions": [{"unit":"umol/L","factor":0.016812,"basis":"table","ref":"globalrph","note":"Uric acid mg/dL x 59.48 = umol/L; factor is 1/59.48 (Labcorp 16.9 per mmol/L)"}],
       "typical_range": null
     },
     {
@@ -613,7 +619,7 @@
       "value_type": "number",
       "unit": "mg/dL",
       "aliases": ["calcium","serum calcium","calcium total","total calcium","s calcium","calcium, total","calcium (total)","calcium serum"],
-      "conversions": [{"unit":"mmol/L","factor":4.008}],
+      "conversions": [{"unit":"mmol/L","factor":4,"basis":"table","ref":"labcorp","note":"Calcium mmol/L to mg/dL: 4"}],
       "typical_range": null
     },
     {
@@ -624,7 +630,7 @@
       "value_type": "number",
       "unit": "mg/dL",
       "aliases": ["phosphorus","phosphate","inorganic phosphorus","serum phosphorus","phosphorous","phosphorus inorganic","inorganic phosphate","serum phosphate","phosphorus, inorganic"],
-      "conversions": [{"unit":"mmol/L","factor":3.097}],
+      "conversions": [{"unit":"mmol/L","factor":3.1,"basis":"table","ref":"labcorp","note":"Phosphorus mmol/L to mg/dL: 3.10 (GlobalRPH 0.323 mmol/L per mg/dL)"}],
       "typical_range": null
     },
     {
@@ -635,7 +641,7 @@
       "value_type": "number",
       "unit": "mg/dL",
       "aliases": ["magnesium","serum magnesium","s magnesium","magnesium serum","magnesium, serum"],
-      "conversions": [{"unit":"mmol/L","factor":2.431},{"unit":"mEq/L","factor":1.216}],
+      "conversions": [{"unit":"mmol/L","factor":2.43,"basis":"table","ref":"labcorp","note":"Magnesium mmol/L to mg/dL: 2.43"},{"unit":"mEq/L","factor":1.215,"basis":"table","ref":"globalrph","note":"1 mEq/L = 0.50 mmol/L for magnesium, so 2.43 x 0.5 = 1.215"}],
       "typical_range": null
     },
     {
@@ -646,7 +652,7 @@
       "value_type": "number",
       "unit": "mIU/L",
       "aliases": ["tsh","thyroid stimulating hormone","tsh (3rd generation)","tsh ultrasensitive","tsh 3rd generation","tsh ultra sensitive","thyrotropin","s tsh","tsh 3rd gen","thyroid stimulating hormone tsh","tsh (ultrasensitive)","tsh, ultrasensitive","tsh third generation","serum tsh"],
-      "conversions": [{"unit":"uIU/mL","factor":1}],
+      "conversions": [{"unit":"uIU/mL","factor":1,"basis":"definition","note":"uIU/mL = mIU/L"}],
       "typical_range": null,
       "note": "uIU/mL and mIU/L are numerically identical."
     },
@@ -658,7 +664,7 @@
       "value_type": "number",
       "unit": "ng/dL",
       "aliases": ["free t4","ft4","free thyroxine","thyroxine free","t4 free","free t4 (ft4)","free thyroxine (ft4)","thyroxine, free","free t4 ft4","ft4 free thyroxine"],
-      "conversions": [{"unit":"pmol/L","factor":0.0777},{"unit":"ng/L","factor":0.1}],
+      "conversions": [{"unit":"pmol/L","factor":0.0777,"basis":"table","ref":"globalrph","note":"Free T4 ng/dL x 12.87 = pmol/L; factor is 1/12.87 (Labcorp 0.0775)"},{"unit":"ng/L","factor":0.1,"basis":"definition","note":"1 ng/dL = 10 ng/L"}],
       "typical_range": null
     },
     {
@@ -669,7 +675,7 @@
       "value_type": "number",
       "unit": "pg/mL",
       "aliases": ["free t3","ft3","free triiodothyronine","t3 free","free t3 (ft3)","free triiodothyronine (ft3)","triiodothyronine, free","free t3 ft3","ft3 free triiodothyronine"],
-      "conversions": [{"unit":"pmol/L","factor":0.651},{"unit":"pg/dL","factor":0.01},{"unit":"ng/L","factor":1}],
+      "conversions": [{"unit":"pmol/L","factor":0.649,"basis":"table","ref":"globalrph","note":"Free T3 pg/dL x 0.0154 = pmol/L, so pmol/L to pg/mL is 1/0.0154/100 = 0.649"},{"unit":"pg/dL","factor":0.01,"basis":"definition","note":"1 pg/mL = 100 pg/dL"},{"unit":"ng/L","factor":1,"basis":"definition","note":"ng/L = pg/mL"}],
       "typical_range": null
     },
     {
@@ -680,7 +686,7 @@
       "value_type": "number",
       "unit": "ug/dL",
       "aliases": ["t4","total t4","thyroxine","thyroxine (t4)","t4 total","total thyroxine","total thyroxine (t4)","thyroxine total","thyroxine t4"],
-      "conversions": [{"unit":"nmol/L","factor":0.0777},{"unit":"ng/mL","factor":0.1}],
+      "conversions": [{"unit":"nmol/L","factor":0.0777,"basis":"table","ref":"globalrph","note":"Total T4 ug/dL x 12.87 = nmol/L; factor is 1/12.87 (Labcorp 0.0775)"},{"unit":"ng/mL","factor":0.1,"basis":"definition","note":"1 ug/dL = 10 ng/mL"}],
       "typical_range": null
     },
     {
@@ -691,7 +697,7 @@
       "value_type": "number",
       "unit": "ng/dL",
       "aliases": ["t3","total t3","triiodothyronine","t3 total","triiodothyronine (t3)","total triiodothyronine","total triiodothyronine (t3)","triiodothyronine total","triiodothyronine t3"],
-      "conversions": [{"unit":"nmol/L","factor":65.1},{"unit":"ng/mL","factor":100}],
+      "conversions": [{"unit":"nmol/L","factor":64.9,"basis":"table","ref":"labcorp","note":"Total T3 nmol/L to ng/dL: 64.9 (GlobalRPH 0.0154 nmol/L per ng/dL)"},{"unit":"ng/mL","factor":100,"basis":"definition","note":"1 ng/mL = 100 ng/dL"}],
       "typical_range": null
     },
     {
@@ -713,7 +719,7 @@
       "value_type": "number",
       "unit": "mg/dL",
       "aliases": ["fasting blood sugar","fbs","fasting glucose","glucose fasting","fasting plasma glucose","fpg","glucose - fasting","blood sugar fasting","blood sugar (fasting)","fasting blood glucose","glucose (fasting)","plasma glucose fasting","glucose, fasting","blood glucose fasting","blood sugar - fasting","plasma glucose - fasting","fasting plasma glucose (fpg)","fbs (fasting blood sugar)","glucose fasting plasma","fasting sugar"],
-      "conversions": [{"unit":"mmol/L","factor":18.016}],
+      "conversions": [{"unit":"mmol/L","factor":18.02,"basis":"table","ref":"labcorp","note":"Glucose mmol/L to mg/dL: 18.02"}],
       "typical_range": null
     },
     {
@@ -724,7 +730,7 @@
       "value_type": "number",
       "unit": "mg/dL",
       "aliases": ["postprandial glucose","post prandial blood sugar","ppbs","pp blood sugar","glucose pp","blood sugar pp","post prandial glucose","postprandial blood sugar","glucose postprandial","2 hour post prandial glucose","blood sugar post prandial","blood glucose pp","ppg","pp2bs","glucose post prandial","post prandial plasma glucose","glucose (post prandial)","blood sugar (post prandial)","blood sugar - pp","plasma glucose pp","glucose pp 2 hrs","2 hr post prandial glucose","post meal blood sugar"],
-      "conversions": [{"unit":"mmol/L","factor":18.016}],
+      "conversions": [{"unit":"mmol/L","factor":18.02,"basis":"table","ref":"labcorp","note":"Glucose mmol/L to mg/dL: 18.02"}],
       "typical_range": null
     },
     {
@@ -735,7 +741,7 @@
       "value_type": "number",
       "unit": "mg/dL",
       "aliases": ["random blood sugar","rbs","random glucose","glucose random","random blood glucose","blood sugar random","glucose (random)","blood sugar (random)","random plasma glucose","plasma glucose random","blood sugar - random"],
-      "conversions": [{"unit":"mmol/L","factor":18.016}],
+      "conversions": [{"unit":"mmol/L","factor":18.02,"basis":"table","ref":"labcorp","note":"Glucose mmol/L to mg/dL: 18.02"}],
       "typical_range": null
     },
     {
@@ -746,7 +752,7 @@
       "value_type": "number",
       "unit": "mg/dL",
       "aliases": ["blood glucose","blood sugar","glucose","plasma glucose","glucose blood","glucose serum","glucose, plasma","glucose, serum","serum glucose","glucose (blood)","glucose plasma"],
-      "conversions": [{"unit":"mmol/L","factor":18.016}],
+      "conversions": [{"unit":"mmol/L","factor":18.02,"basis":"table","ref":"labcorp","note":"Glucose mmol/L to mg/dL: 18.02"}],
       "typical_range": null,
       "note": "Used when the report does not say fasting, post-prandial or random."
     },
@@ -758,7 +764,7 @@
       "value_type": "number",
       "unit": "%",
       "aliases": ["hba1c","hb a1c","glycosylated hemoglobin","glycated hemoglobin","glycosylated haemoglobin","glycated haemoglobin","a1c","hemoglobin a1c","haemoglobin a1c","hba1c (glycosylated haemoglobin)","glyco hb","hba1c glycated haemoglobin","glycohemoglobin","glycosylated hemoglobin hba1c","glycated hemoglobin hba1c","hba1c (glycated hemoglobin)","hb a 1 c","glycosylated haemoglobin hba1c","glycated haemoglobin hba1c","hemoglobin a1c hba1c","haemoglobin a1c hba1c","hba1c hplc","hba 1c","glycosylated hb","glycated hb","hgb a1c","gly hb","hba1c ifcc","hba1c, glycated hemoglobin"],
-      "conversions": [{"unit":"mmol/mol","factor":0.09148,"offset":2.152}],
+      "conversions": [{"unit":"mmol/mol","factor":0.09148,"offset":2.152,"basis":"table","ref":"ngsp","note":"NGSP % = 0.09148 x IFCC mmol/mol + 2.152"}],
       "typical_range": null,
       "note": "IFCC mmol/mol to NGSP percent: percent = 0.09148 x mmol/mol + 2.152."
     },
@@ -770,7 +776,7 @@
       "value_type": "number",
       "unit": "mg/dL",
       "aliases": ["estimated average glucose","eag","mean blood glucose","average glucose","estimated avg glucose","estimated average glucose (eag)","mean plasma glucose","avg blood glucose"],
-      "conversions": [{"unit":"mmol/L","factor":18.016}],
+      "conversions": [{"unit":"mmol/L","factor":18.02,"basis":"table","ref":"labcorp","note":"Glucose mmol/L to mg/dL: 18.02"}],
       "typical_range": null
     },
     {
@@ -781,7 +787,7 @@
       "value_type": "number",
       "unit": "uIU/mL",
       "aliases": ["insulin fasting","fasting insulin","insulin","insulin, fasting","serum insulin","insulin (fasting)","insulin - fasting"],
-      "conversions": [{"unit":"mIU/L","factor":1},{"unit":"pmol/L","factor":0.144}],
+      "conversions": [{"unit":"mIU/L","factor":1,"basis":"table","ref":"labcorp","note":"Insulin uIU/mL to mIU/L: 1"},{"unit":"pmol/L","factor":0.14399,"basis":"table","ref":"globalrph","note":"Insulin uIU/mL x 6.945 = pmol/L; factor is 1/6.945"}],
       "typical_range": null
     },
     {
@@ -792,7 +798,7 @@
       "value_type": "number",
       "unit": "ng/mL",
       "aliases": ["vitamin d","vitamin d total","25 hydroxy vitamin d","25-oh vitamin d","25(oh) vitamin d","vitamin d 25 hydroxy","vit d","vitamin d3","25 oh vitamin d","vit d 25 oh","25-hydroxy vitamin d","vitamin d (25 - oh)","25 hydroxyvitamin d total","25(oh)d","25-oh vit d","vitamin d 25-oh","25 hydroxy vit d","vitamin d, 25 hydroxy","25-hydroxy vitamin d (total)","25 oh vit d","vitamin d 25 oh","vitamin d (25-oh)","vitamin d3 25 hydroxy","25 hydroxycholecalciferol","25-oh d","total vitamin d","vit d3","vitamin d level","vitamin d, total","25 (oh) vitamin d","vitamin d 25(oh)"],
-      "conversions": [{"unit":"nmol/L","factor":0.4006},{"unit":"ug/L","factor":1}],
+      "conversions": [{"unit":"nmol/L","factor":0.4006,"basis":"table","ref":"globalrph","note":"25-OH vitamin D ng/mL x 2.496 = nmol/L; factor is 1/2.496"},{"unit":"ug/L","factor":1,"basis":"definition","note":"1 ug/L = 1 ng/mL"}],
       "typical_range": null
     },
     {
@@ -803,7 +809,7 @@
       "value_type": "number",
       "unit": "pg/mL",
       "aliases": ["vitamin b12","vit b12","cyanocobalamin","b12","vitamin b-12","cobalamin","serum vitamin b12","vitamin b12 level","vitamin b 12","vit b 12","cobalamin (vitamin b12)","vitamin b12 (cobalamin)","vitamin b12 cyanocobalamin","vitamin b12, serum","b 12","vit. b12","vitamin b12 total","vitamin b12 serum"],
-      "conversions": [{"unit":"pmol/L","factor":1.355},{"unit":"ng/L","factor":1}],
+      "conversions": [{"unit":"pmol/L","factor":1.355,"basis":"table","ref":"globalrph","note":"B12 pg/mL x 0.738 = pmol/L; factor is 1/0.738 (Labcorp 0.001355 ng/mL per pmol/L)"},{"unit":"ng/L","factor":1,"basis":"definition","note":"ng/L = pg/mL"}],
       "typical_range": null
     },
     {
@@ -814,7 +820,7 @@
       "value_type": "number",
       "unit": "ng/mL",
       "aliases": ["folate","folic acid","serum folate","vitamin b9","folate serum","folate, serum","folate (vitamin b9)","vitamin b9 folate","folic acid serum"],
-      "conversions": [{"unit":"nmol/L","factor":0.4414}],
+      "conversions": [{"unit":"nmol/L","factor":0.442,"basis":"table","ref":"labcorp","note":"Folate nmol/L to ng/mL: 0.442"}],
       "typical_range": null
     },
     {
@@ -825,7 +831,7 @@
       "value_type": "number",
       "unit": "ug/dL",
       "aliases": ["iron","serum iron","iron serum","s iron","iron, total","fe","iron, serum","iron total","iron (serum)","serum iron level"],
-      "conversions": [{"unit":"umol/L","factor":5.585}],
+      "conversions": [{"unit":"umol/L","factor":5.587,"basis":"table","ref":"labcorp","note":"Iron umol/L to ug/dL: 5.587"}],
       "typical_range": null
     },
     {
@@ -836,7 +842,7 @@
       "value_type": "number",
       "unit": "ug/dL",
       "aliases": ["tibc","total iron binding capacity","iron binding capacity total","total iron binding capacity (tibc)","total iron-binding capacity","iron binding capacity","tibc total iron binding capacity","total iron binding capacity tibc"],
-      "conversions": [{"unit":"umol/L","factor":5.585}],
+      "conversions": [{"unit":"umol/L","factor":5.587,"basis":"table","ref":"labcorp","note":"TIBC umol/L to ug/dL: 5.587"}],
       "typical_range": null
     },
     {
@@ -847,7 +853,7 @@
       "value_type": "number",
       "unit": "ug/dL",
       "aliases": ["uibc","unsaturated iron binding capacity","unsaturated iron-binding capacity","unsaturated iron binding capacity (uibc)","unsaturated iron binding capacity uibc"],
-      "conversions": [{"unit":"umol/L","factor":5.585}],
+      "conversions": [{"unit":"umol/L","factor":5.587,"basis":"table","ref":"labcorp","note":"Same iron-binding mass conversion as TIBC: 5.587"}],
       "typical_range": null
     },
     {
@@ -869,7 +875,7 @@
       "value_type": "number",
       "unit": "ng/mL",
       "aliases": ["ferritin","serum ferritin","s ferritin","ferritin serum","ferritin, serum","ferritin level","ferritin (serum)"],
-      "conversions": [{"unit":"ug/L","factor":1},{"unit":"pmol/L","factor":0.445}],
+      "conversions": [{"unit":"ug/L","factor":1,"basis":"table","ref":"labcorp","note":"Ferritin ng/mL = ug/L"}],
       "typical_range": null
     },
     {
@@ -880,7 +886,7 @@
       "value_type": "number",
       "unit": "mg/dL",
       "aliases": ["transferrin","serum transferrin","transferrin serum","transferrin, serum"],
-      "conversions": [{"unit":"g/L","factor":100}],
+      "conversions": [{"unit":"g/L","factor":100,"basis":"table","ref":"labcorp","note":"Transferrin g/L to mg/dL: 100"}],
       "typical_range": null
     },
     {
@@ -891,7 +897,7 @@
       "value_type": "number",
       "unit": "mmol/L",
       "aliases": ["sodium","serum sodium","na","na+","sodium (na)","s sodium","sodium serum","sodium, serum","sodium na","sodium (na+)","sodium level"],
-      "conversions": [{"unit":"mEq/L","factor":1}],
+      "conversions": [{"unit":"mEq/L","factor":1,"basis":"table","ref":"globalrph","note":"Sodium mEq/L = mmol/L"}],
       "typical_range": null
     },
     {
@@ -902,7 +908,7 @@
       "value_type": "number",
       "unit": "mmol/L",
       "aliases": ["potassium","serum potassium","k","k+","s potassium","potassium (k)","potassium serum","potassium, serum","potassium k","potassium (k+)","potassium level"],
-      "conversions": [{"unit":"mEq/L","factor":1}],
+      "conversions": [{"unit":"mEq/L","factor":1,"basis":"table","ref":"globalrph","note":"Potassium mEq/L = mmol/L"}],
       "typical_range": null
     },
     {
@@ -913,7 +919,7 @@
       "value_type": "number",
       "unit": "mmol/L",
       "aliases": ["chloride","serum chloride","cl","cl-","chloride (cl)","s chloride","chloride serum","chloride, serum","chloride cl","chloride level"],
-      "conversions": [{"unit":"mEq/L","factor":1}],
+      "conversions": [{"unit":"mEq/L","factor":1,"basis":"table","ref":"globalrph","note":"Chloride mEq/L = mmol/L"}],
       "typical_range": null
     },
     {
@@ -924,7 +930,7 @@
       "value_type": "number",
       "unit": "mmol/L",
       "aliases": ["bicarbonate","hco3","bicarbonate (hco3)","serum bicarbonate","bicarbonate hco3","hco3-","bicarbonate, serum","bicarbonate level"],
-      "conversions": [{"unit":"mEq/L","factor":1}],
+      "conversions": [{"unit":"mEq/L","factor":1,"basis":"table","ref":"labcorp","note":"Carbon dioxide (bicarbonate) mEq/L = mmol/L"}],
       "typical_range": null
     },
     {
@@ -1111,7 +1117,7 @@
       "value_type": "number",
       "unit": "h",
       "aliases": ["sleep","sleep duration","hours slept","time asleep","sleep hours","total sleep","total sleep time","sleep time","sleep (hours)","slept"],
-      "conversions": [{"unit":"min","factor":0.016666666666666666}],
+      "conversions": [{"unit":"min","factor":0.016666666666666666,"basis":"definition","note":"60 min = 1 h"}],
       "typical_range": null
     },
     {
@@ -1145,7 +1151,7 @@
       "value_type": "number",
       "unit": "kg",
       "aliases": ["weight","body weight","wt","weight (kg)","body wt","weight kg"],
-      "conversions": [{"unit":"lb","factor":0.45359237},{"unit":"g","factor":0.001}],
+      "conversions": [{"unit":"lb","factor":0.45359237,"basis":"definition","ref":"nist","note":"1 lb = 0.45359237 kg exactly (international avoirdupois pound)"},{"unit":"g","factor":0.001,"basis":"definition","note":"1000 g = 1 kg"}],
       "typical_range": null
     },
     {
@@ -1156,7 +1162,7 @@
       "value_type": "number",
       "unit": "mmHg",
       "aliases": ["systolic blood pressure","systolic bp","sbp","systolic","bp systolic","blood pressure systolic","blood pressure (systolic)","systolic pressure"],
-      "conversions": [{"unit":"kPa","factor":7.50062}],
+      "conversions": [{"unit":"kPa","factor":7.50062,"basis":"definition","ref":"nist","note":"1 mmHg = 133.322387415 Pa (conventional), so 1 kPa = 7.50062 mmHg"}],
       "typical_range": null
     },
     {
@@ -1167,7 +1173,7 @@
       "value_type": "number",
       "unit": "mmHg",
       "aliases": ["diastolic blood pressure","diastolic bp","dbp","diastolic","bp diastolic","blood pressure diastolic","blood pressure (diastolic)","diastolic pressure"],
-      "conversions": [{"unit":"kPa","factor":7.50062}],
+      "conversions": [{"unit":"kPa","factor":7.50062,"basis":"definition","ref":"nist","note":"1 mmHg = 133.322387415 Pa (conventional), so 1 kPa = 7.50062 mmHg"}],
       "typical_range": null
     },
     {
@@ -1178,7 +1184,7 @@
       "value_type": "number",
       "unit": "kcal",
       "aliases": ["active calories","active energy","calories burned","active energy burned","active calories burned","calories","energy burned","active kcal"],
-      "conversions": [{"unit":"kJ","factor":0.239006}],
+      "conversions": [{"unit":"kJ","factor":0.239006,"basis":"definition","ref":"nist","note":"1 kcal (thermochemical) = 4.184 kJ exactly, so 1 kJ = 0.239006 kcal"}],
       "typical_range": null
     }
   ]

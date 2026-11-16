@@ -301,12 +301,12 @@ describe("conversions", () => {
   });
 
   test("glucose mmol/L to mg/dL", () => {
-    expect(conv("glucose_fasting", 5.5, "mmol/L")).toBeCloseTo(99.088, 3);
+    expect(conv("glucose_fasting", 5.5, "mmol/L")).toBe(99.11);
   });
 
   test("cholesterol and triglycerides mmol/L to mg/dL", () => {
-    expect(conv("total_cholesterol", 5.0, "mmol/L")).toBeCloseTo(193.35, 2);
-    expect(conv("triglycerides", 1.7, "mmol/L")).toBeCloseTo(150.569, 3);
+    expect(conv("total_cholesterol", 5.0, "mmol/L")).toBe(193.05);
+    expect(conv("triglycerides", 1.7, "mmol/L")).toBe(150.45);
   });
 
   test("creatinine umol/L to mg/dL", () => {
@@ -351,7 +351,7 @@ describe("conversions", () => {
   });
 
   test("iron umol/L to ug/dL and mEq/L equals mmol/L", () => {
-    expect(conv("serum_iron", 10, "umol/L")).toBeCloseTo(55.85, 2);
+    expect(conv("serum_iron", 10, "umol/L")).toBe(55.87);
     expect(conv("sodium", 140, "mEq/L")).toBe(140);
   });
 
@@ -374,10 +374,59 @@ describe("conversions", () => {
     expect(conv("hemoglobin", Infinity, "g/dL")).toBeNull();
   });
 
-  test("every conversion factor round-trips through a known reference value", () => {
-    const reference = { hba1c: [[53, "mmol/mol", 7.0]], creatinine: [[88.4, "umol/L", 1.0]], blood_urea: [[1, "mmol/L", 6.006]] };
-    for (const [entryId, cases] of Object.entries(reference)) {
-      for (const [v, u, expected] of cases) expect(conv(entryId, v, u)).toBeCloseTo(expected, 2);
+  test("conversions with no cited source were removed and answer unrecognised", () => {
+    expect(conv("blood_urea", 5, "mmol/L")).toBeNull();
+    expect(cat.resolveMeasure("Urea", "mmol/L")).toMatchObject({ status: "unrecognised", reason: "unknown_unit" });
+    expect(conv("ferritin", 500, "pmol/L")).toBeNull();
+    expect(cat.resolveMeasure("Ferritin", "pmol/L")).toMatchObject({ status: "unrecognised", reason: "unknown_unit" });
+  });
+
+  // Exact results for each analyte-specific factor, with the table it comes from (see catalogue.json "sources").
+  test.each([
+    ["creatinine", 88.4, "umol/L", 1.0, "GlobalRPH: mg/dL x 88.4 = umol/L"],
+    ["creatinine", 176.8, "umol/L", 2.0, "GlobalRPH"],
+    ["bun", 0.357, "mmol/L", 1.0, "GlobalRPH: mg/dL x 0.357 = mmol/L"],
+    ["uric_acid", 59.48, "umol/L", 1.0, "GlobalRPH: mg/dL x 59.48 = umol/L"],
+    ["bilirubin_total", 17.1, "umol/L", 1.00035, "Labcorp 0.0585"],
+    ["calcium", 2.5, "mmol/L", 10, "Labcorp 4"],
+    ["phosphorus", 1.0, "mmol/L", 3.1, "Labcorp 3.10"],
+    ["magnesium", 1.0, "mmol/L", 2.43, "Labcorp 2.43"],
+    ["magnesium", 1.0, "mEq/L", 1.215, "GlobalRPH: 1 mEq/L = 0.5 mmol/L"],
+    ["free_t4", 12.87, "pmol/L", 1.000, "GlobalRPH: ng/dL x 12.87 = pmol/L"],
+    ["total_t4", 12.87, "nmol/L", 1.000, "GlobalRPH: ug/dL x 12.87 = nmol/L"],
+    ["free_t3", 10, "pmol/L", 6.49, "GlobalRPH 0.0154 pmol/L per pg/dL"],
+    ["total_t3", 1, "nmol/L", 64.9, "Labcorp 64.9"],
+    ["insulin_fasting", 6.945, "pmol/L", 1.0, "GlobalRPH: uIU/mL x 6.945 = pmol/L"],
+    ["vitamin_d_25oh", 2.496, "nmol/L", 1.0, "GlobalRPH: ng/mL x 2.496 = nmol/L"],
+    ["vitamin_b12", 738, "pmol/L", 1000, "GlobalRPH: pg/mL x 0.738 = pmol/L"],
+    ["folate", 10, "nmol/L", 4.42, "Labcorp 0.442"],
+    ["tibc", 10, "umol/L", 55.87, "Labcorp 5.587"],
+    ["uibc", 10, "umol/L", 55.87, "same as TIBC"],
+    ["transferrin", 2.5, "g/L", 250, "Labcorp 100"],
+    ["total_protein", 70, "g/L", 7, "GlobalRPH x10"],
+    ["albumin", 40, "g/L", 4, "Labcorp 0.10"],
+    ["estimated_average_glucose", 7, "mmol/L", 126.14, "Labcorp 18.02"],
+    ["body_weight", 100, "lb", 45.359237, "NIST: exact"],
+    ["bp_systolic", 16, "kPa", 120.01, "mmHg = 133.322387415 Pa"],
+    ["active_energy", 4184, "kJ", 1000.00, "NIST: 1 kcal = 4.184 kJ"]
+  ])("%s %s %s -> %s (%s)", (entry, value, unit, expected) => {
+    const got = conv(entry, value, unit);
+    expect(got).not.toBeNull();
+    expect(Math.abs(got - expected)).toBeLessThan(Math.max(0.011, Math.abs(expected) * 0.0001));
+  });
+
+  test("HbA1c matches the NGSP master equation exactly", () => {
+    expect(conv("hba1c", 53, "mmol/mol")).toBe(7.00044);
+    expect(conv("hba1c", 31, "mmol/mol")).toBe(4.98788);
+  });
+
+  test("every conversion states its basis, and table factors name a listed source", () => {
+    for (const e of data.entries) {
+      for (const c of e.conversions) {
+        expect(["table", "definition"], `${e.id}:${c.unit}`).toContain(c.basis);
+        expect(c.note, `${e.id}:${c.unit}`).toBeTruthy();
+        if (c.basis === "table") expect(data.sources[c.ref]?.url, `${e.id}:${c.unit}`).toMatch(/^https:\/\//);
+      }
     }
   });
 });
