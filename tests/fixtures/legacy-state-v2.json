@@ -1,0 +1,33 @@
+{
+  "_note": "SYNTHETIC test fixture. Invented people and values; not real health data.",
+  "version": 2,
+  "metadata": { "createdAt": "2026-01-01T00:00:00.000Z", "lastUpdatedAt": "2026-03-01T00:00:00.000Z", "deviceId": "synthetic-device", "migratedFromV1": false },
+  "users": {
+    "user-a": { "id": "user-a", "name": "Synthetic A", "pinHash": "x", "isAdmin": true, "createdAt": "2026-01-01T00:00:00.000Z", "failedAttempts": 0, "lockedUntil": null, "aiSettings": { "enabled": false } },
+    "user-b": { "id": "user-b", "name": "Synthetic B", "pinHash": "y", "isAdmin": false, "createdAt": "2026-01-02T00:00:00.000Z", "failedAttempts": 0, "lockedUntil": null, "aiSettings": { "enabled": false } }
+  },
+  "userData": {
+    "user-a": {
+      "reports": [
+        { "id": "ra1", "originalName": "synthetic-1.pdf", "uploadedAt": "2026-01-10T08:00:00.000Z",
+          "analysis": { "extractedAt": "2026-01-10T08:00:05.000Z", "source": "pdf", "parserVersion": "2.0", "date": "2026-01-09",
+            "metrics": { "glucoseMgDl": 96, "weightKg": 71.4, "heartRateBpm": 64, "bloodPressure": { "systolic": 118, "diastolic": 76 }, "mysteryMetric": 7 } } },
+        { "id": "ra2", "originalName": "synthetic-2.png", "uploadedAt": "2026-02-10T08:00:00.000Z",
+          "analysis": { "extractedAt": "2026-02-10T08:00:05.000Z", "source": "ocr", "parserVersion": "2.0", "date": "2026-02-09",
+            "metrics": { "glucoseMgDl": 104, "weightKg": 70.8, "steps": 8123, "calories": 410, "sleepHours": 7.5 } } },
+        { "id": "ra3", "originalName": "empty.pdf", "uploadedAt": "2026-02-11T08:00:00.000Z", "analysis": { "source": "none", "metrics": {} } }
+      ],
+      "integrations": {
+        "googleFit": { "connected": true, "lastSync": "2026-02-12T00:00:00.000Z", "syncMode": "report-analysis", "data": { "source": "report-analysis", "totals": { "steps7d": 8123 }, "trend": [{ "date": "2026-02-09", "steps": 8123, "calories": 410 }] }, "settings": {} },
+        "appleHealth": { "connected": true, "lastSync": "2026-02-12T00:00:00.000Z", "data": { "syncedAt": "2026-02-12T00:00:00.000Z", "totals": { "steps7d": 30000 }, "trend": [{ "date": "2026-02-10", "steps": 9000, "calories": 500 }, { "date": "2026-02-11", "steps": 7000, "calories": 450 }] }, "settings": {} }
+      }
+    },
+    "user-b": {
+      "reports": [
+        { "id": "rb1", "originalName": "b.pdf", "uploadedAt": "2026-02-01T08:00:00.000Z",
+          "analysis": { "extractedAt": "2026-02-01T08:00:05.000Z", "source": "pdf", "parserVersion": "2.0", "date": "2026-02-01", "metrics": { "glucoseMgDl": 130 } } }
+      ],
+      "integrations": { "googleFit": { "connected": false, "lastSync": null, "data": {}, "settings": {} }, "appleHealth": { "connected": false, "lastSync": null, "data": {}, "settings": {} } }
+    }
+  }
+}
