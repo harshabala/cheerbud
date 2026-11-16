@@ -4,6 +4,7 @@ import crypto from "node:crypto";
 
 import multer from "multer";
 
+import { observationsFromReport } from "../store/reportObservations.js";
 import {
   analyzeReportFile,
   buildReportInsights,
@@ -103,7 +104,7 @@ function buildDashboard(userId, state) {
   };
 }
 
-export function registerReportRoutes(app, { store, uploadsDir, ocrCacheDir, requireSession, rateLimiters, requireRateLimit }) {
+export function registerReportRoutes(app, { store, measureStore, uploadsDir, ocrCacheDir, requireSession, rateLimiters, requireRateLimit }) {
   const uploadExtensions = {
     "application/pdf": ".pdf",
     "image/png": ".png",
@@ -233,6 +234,14 @@ export function registerReportRoutes(app, { store, uploadsDir, ocrCacheDir, requ
     };
 
     await store.addReport(userId, report);
+    if (measureStore) {
+      try {
+        const { observations, legacy } = observationsFromReport(report);
+        measureStore.addObservations(userId, observations, legacy);
+      } catch (error) {
+        console.warn("[measures] Could not record report values:", error.message);
+      }
+    }
     res.status(201).json({ report });
   });
 
@@ -241,6 +250,7 @@ export function registerReportRoutes(app, { store, uploadsDir, ocrCacheDir, requ
     const reportId = req.params.id;
 
     await store.deleteReport(userId, reportId);
+    measureStore?.deleteReportData(userId, reportId);
     res.json({ ok: true });
   });
 

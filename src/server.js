@@ -10,6 +10,8 @@ import { createSessionStore } from "./auth/sessionStore.js";
 import { createRequireSession, createRequireAdmin } from "./auth/middleware.js";
 import { createRateLimiter } from "./auth/rateLimit.js";
 import { createDataStore } from "./store/dataStore.js";
+import { createMeasureStore } from "./store/measureStore.js";
+import { migrateJsonToDb, reconcileState } from "./store/migrateJsonToDb.js";
 import { createSetupState } from "./setupState.js";
 import { createSyncScheduler } from "./syncScheduler.js";
 import { apiNotFound, errorHandler, requireRateLimit, securityHeaders } from "./http/middleware.js";
@@ -20,6 +22,7 @@ import { registerReportRoutes } from "./routes/reports.js";
 import { registerIntegrationRoutes } from "./routes/integrations.js";
 import { registerInsightRoutes } from "./routes/insights.js";
 import { registerSyncRoutes } from "./routes/sync.js";
+import { registerMeasureRoutes } from "./routes/measures.js";
 
 dotenv.config();
 
@@ -45,11 +48,23 @@ await fs.mkdir(ocrCacheDir, { recursive: true });
 
 const store = createDataStore({ storageDir: configuredStorageDir, uploadsDir });
 
+// The time-series database. If node:sqlite is unavailable the app still runs on the
+// JSON store; chart endpoints then answer 503.
+let measureStore = null;
+try {
+  measureStore = await createMeasureStore({ dbPath: path.join(configuredStorageDir, "cheerbud.db") });
+} catch (error) {
+  console.warn(`[measures] Time-series database unavailable: ${error.message}`);
+}
+
 const setupState = createSetupState(path.join(configuredStorageDir, "app-state.json"));
 const syncScheduler = createSyncScheduler({
   store,
   configFile: path.join(configuredStorageDir, "sync-config.json"),
-  intervalMs: Number(process.env.CHEERBUD_SYNC_INTERVAL_MS || 5 * 60 * 1000)
+  intervalMs: Number(process.env.CHEERBUD_SYNC_INTERVAL_MS || 5 * 60 * 1000),
+  onStateReplaced: async (state) => {
+    if (measureStore) reconcileState(measureStore, state, { prune: true });
+  }
 });
 
 const PEPPER = process.env.CHEERBUD_PEPPER || "dev-pepper-change-in-production-32chars!";
@@ -67,6 +82,7 @@ const rateLimiters = {
 // Everything a route module may depend on; route modules import nothing stateful themselves.
 const ctx = {
   store,
+  measureStore,
   sessionStore,
   setupState,
   syncScheduler,
@@ -112,7 +128,7 @@ registerAuthRoutes(app, ctx);
 app.use(express.static(publicDir));
 
 app.use(
-  ["/api/dashboard", "/api/reports", "/api/users", "/api/insights", "/api/sync", "/api/export", "/api/import", "/api/integrations"],
+  ["/api/dashboard", "/api/reports", "/api/users", "/api/insights", "/api/sync", "/api/export", "/api/import", "/api/integrations", "/api/measures", "/api/changes"],
   requireSession
 );
 
@@ -121,6 +137,7 @@ registerIntegrationRoutes(app, ctx);
 registerUserRoutes(app, ctx);
 registerInsightRoutes(app, ctx);
 registerSyncRoutes(app, ctx);
+registerMeasureRoutes(app, ctx);
 
 app.use("/api", apiNotFound);
 app.use(errorHandler);
@@ -151,6 +168,15 @@ async function init() {
     console.log("[init] Legacy v1 data detected — complete owner setup to import it.");
   } else if (!snapshot.hasUsers) {
     console.log("[init] No users found — onboarding needed");
+  }
+
+  if (measureStore) {
+    try {
+      const result = await migrateJsonToDb({ storageDir: configuredStorageDir, measureStore });
+      if (result.status === "ok" && result.inserted > 0) console.log(`[init] Imported ${result.inserted} values into the time-series database.`);
+    } catch (error) {
+      console.warn(`[init] JSON to database import failed: ${error.message}`);
+    }
   }
 
   await syncScheduler.start();

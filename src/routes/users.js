@@ -1,7 +1,7 @@
 import { hashPin, verifyPin } from "../auth/pin.js";
 import { auditLog } from "../auth/auditLog.js";
 
-export function registerUserRoutes(app, { store, sessionStore, pepper, rateLimiters, requireRateLimit, requireAdmin }) {
+export function registerUserRoutes(app, { store, measureStore, sessionStore, pepper, rateLimiters, requireRateLimit, requireAdmin }) {
   app.get("/api/users", requireRateLimit(rateLimiters.default), requireAdmin, async (req, res) => {
     const users = await store.getUsers();
     res.json({ users });
@@ -62,6 +62,7 @@ export function registerUserRoutes(app, { store, sessionStore, pepper, rateLimit
 
     await sessionStore.invalidateUserSessions(targetId);
     await store.deleteUser(targetId);
+    measureStore?.deleteUserData(targetId);
     await auditLog({ type: "USER_DELETED", adminUserId: req.userId, targetUserId: targetId });
     res.json({ ok: true });
   });

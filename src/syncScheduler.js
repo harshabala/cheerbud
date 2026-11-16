@@ -3,7 +3,7 @@ import { promises as fs } from "node:fs";
 import { getSyncPath, syncState } from "./services/syncService.js";
 
 // Owns the iCloud sync config file and the periodic sync timer.
-export function createSyncScheduler({ store, configFile, intervalMs }) {
+export function createSyncScheduler({ store, configFile, intervalMs, onStateReplaced = null }) {
   let timer = null;
 
   async function getConfig() {
@@ -25,6 +25,7 @@ export function createSyncScheduler({ store, configFile, intervalMs }) {
 
     if (result.action === "pulled") {
       await store.saveState(result.state);
+      if (onStateReplaced) await onStateReplaced(result.state);
     }
 
     return result;

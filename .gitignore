@@ -16,3 +16,6 @@ storage/logs/
 storage/
 ocr-cache/
 test-tmp/
+cheerbud.db
+cheerbud.db-wal
+cheerbud.db-shm

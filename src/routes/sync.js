@@ -1,8 +1,9 @@
+import { reconcileState } from "../store/migrateJsonToDb.js";
 import { auditLog } from "../auth/auditLog.js";
 import { isV2State } from "../setupState.js";
 import { detectICloudDrivePath, getSyncPath, readRemoteState } from "../services/syncService.js";
 
-export function registerSyncRoutes(app, { store, syncScheduler, rateLimiters, requireRateLimit, requireAdmin }) {
+export function registerSyncRoutes(app, { store, measureStore, syncScheduler, rateLimiters, requireRateLimit, requireAdmin }) {
   app.get("/api/sync/status", async (req, res) => {
     const config = await syncScheduler.getConfig();
     const syncDir = await getSyncPath({ syncProvider: config.provider });
@@ -78,6 +79,7 @@ export function registerSyncRoutes(app, { store, syncScheduler, rateLimiters, re
     }
 
     await store.saveState(state);
+    if (measureStore) reconcileState(measureStore, state, { prune: true });
 
     await auditLog({ type: "IMPORT", adminUserId: req.userId });
 
