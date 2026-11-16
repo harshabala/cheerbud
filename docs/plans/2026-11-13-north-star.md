@@ -60,6 +60,7 @@ Gaps:
   prefer the range printed on the report itself.
 - **Done when:** the catalogue covers every value in a set of at least ten of the owner's real
   reports.
+- 2026-11-16 (agent): built `src/catalogue/catalogue.json` (v1.0.0, 102 entries, none with a typical range: no source was verified, so none is claimed) and `src/catalogue/index.js` (label and unit resolution, conversions, "unrecognised" for unknown, ambiguous or unit-less rows). Verified with `npx vitest run tests/catalogue`. Not met: the real-reports coverage test needs the owner's reports.
 
 ### 2. Extraction you can trust
 - Read every row of a lab report into the catalogue's terms, with the page region it came from
