@@ -45,15 +45,28 @@ export function observationsFromReport(report, catalogue = getCatalogue()) {
       catalogueVersion: catalogue.version, provenance: base(extra)
     });
 
+  const readingMeasureIds = new Set(
+    readings
+      .map((r) => catalogue.normaliseReading({ label: r?.label, value: r?.value, unit: r?.unit }))
+      .filter((n) => n.status === "recognised")
+      .map((n) => n.entry.id)
+  );
+
   for (const [key, value] of Object.entries(metrics)) {
     if (key === "bloodPressure" && value && Number.isFinite(value.systolic) && Number.isFinite(value.diastolic)) {
-      push("bp_systolic", "bp_systolic", value.systolic, "mmHg", { rawLabel: key, rawValue: value.systolic, rawUnit: "mmHg" });
-      push("bp_diastolic", "bp_diastolic", value.diastolic, "mmHg", { rawLabel: key, rawValue: value.diastolic, rawUnit: "mmHg" });
+      if (!readingMeasureIds.has("bp_systolic")) {
+        push("bp_systolic", "bp_systolic", value.systolic, "mmHg", { rawLabel: key, rawValue: value.systolic, rawUnit: "mmHg" });
+      }
+      if (!readingMeasureIds.has("bp_diastolic")) {
+        push("bp_diastolic", "bp_diastolic", value.diastolic, "mmHg", { rawLabel: key, rawValue: value.diastolic, rawUnit: "mmHg" });
+      }
       continue;
     }
     const m = LEGACY_MAP[key];
     if (m && typeof value === "number" && Number.isFinite(value)) {
-      push(`metric:${key}`, m.measureId, value, m.unit, { rawLabel: key, rawValue: value, rawUnit: m.unit });
+      if (!readingMeasureIds.has(m.measureId)) {
+        push(`metric:${key}`, m.measureId, value, m.unit, { rawLabel: key, rawValue: value, rawUnit: m.unit });
+      }
     } else {
       unmapped(key, value);
     }

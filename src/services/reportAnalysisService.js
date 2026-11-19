@@ -1,6 +1,7 @@
 import path from "node:path";
 import { promises as fs } from "node:fs";
 import { LiteParse } from "@llamaindex/liteparse";
+import { extractReadingsFromPages, extractReadingsFromText } from "./labReportExtractor.js";
 
 function toNumber(value) {
   if (value === null || value === undefined) return null;
@@ -154,7 +155,12 @@ async function tryLiteParse(filePath, fallbackDate) {
     const parser = new LiteParse({ ocrEnabled: true, quiet: true });
     const result = await parser.parse(filePath);
     const text = result.text || "";
-    return extractMetricsFromText(text, fallbackDate);
+    const metricsResult = extractMetricsFromText(text, fallbackDate);
+    const pages = Array.isArray(result.pages) && result.pages.length
+      ? result.pages.map((p, i) => ({ pageNum: p.pageNum || i + 1, text: p.markdown || p.text || "" }))
+      : [{ pageNum: 1, text }];
+    const readings = extractReadingsFromPages(pages, { date: metricsResult.date });
+    return { ...metricsResult, readings, pages };
   } catch (err) {
     console.warn("[liteparse] Failed:", err.message);
     return null;
@@ -167,8 +173,34 @@ async function extractTextFromPdf(filePath) {
   const buffer = await fs.readFile(filePath);
   // pdf-parse bundles pdf.js 1.10, which rejects Node Buffers on current Node
   // versions ("bad XRef entry"); a plain Uint8Array parses correctly.
-  const parsed = await pdfParse(new Uint8Array(buffer));
-  return parsed?.text || "";
+  const pages = [];
+  let pageIdx = 0;
+  const options = {
+    pagerender: async (pageData) => {
+      pageIdx += 1;
+      const textContent = await pageData.getTextContent({
+        normalizeWhitespace: false,
+        disableCombineTextItems: false
+      });
+      let lastY;
+      let pageText = "";
+      for (const item of textContent.items) {
+        if (lastY === item.transform[5] || !lastY) {
+          pageText += item.str;
+        } else {
+          pageText += "\n" + item.str;
+        }
+        lastY = item.transform[5];
+      }
+      pages.push({ pageNum: pageIdx, text: pageText });
+      return pageText;
+    }
+  };
+  const parsed = await pdfParse(new Uint8Array(buffer), options);
+  if (!pages.length) {
+    pages.push({ pageNum: 1, text: parsed?.text || "" });
+  }
+  return { text: parsed?.text || "", pages };
 }
 
 async function extractTextFromImage(filePath, { ocrCacheDir } = {}) {
@@ -223,6 +255,8 @@ export async function analyzeReportFile({
     analysis.metrics = parsed.metrics;
     analysis.trendPoint = parsed.trendPoint;
     analysis.metricCount = Object.keys(parsed.metrics).length;
+    analysis.readings = parsed.readings || [];
+    analysis.readingCount = analysis.readings.length;
     analysis.source = "liteparse";
     return analysis;
   };
@@ -234,23 +268,27 @@ export async function analyzeReportFile({
 
   const chunks = [];
   chunks.push(parseFallbackText({ notes, originalName }));
+  let extractedPages = [];
 
   try {
     if (isPdf) {
-      const text = await extractTextFromPdf(filePath);
+      const pdfRes = await extractTextFromPdf(filePath);
       // Scanned PDFs have no text layer; read them with LiteParse's local OCR.
-      if (!text.trim() && !liteParseEnabled) {
+      if (!pdfRes.text.trim() && !liteParseEnabled) {
         const liteParseMetrics = await tryLiteParse(filePath, fallbackDate);
         if (liteParseMetrics) return useLiteParse(liteParseMetrics);
       }
-      chunks.push(text);
+      chunks.push(pdfRes.text);
+      extractedPages = pdfRes.pages;
       analysis.source = "pdf";
     } else if (mimeType.startsWith("image/")) {
       const text = await extractTextFromImage(filePath, { ocrCacheDir });
       chunks.push(text);
+      extractedPages = [{ pageNum: 1, text }];
       analysis.source = "ocr";
     } else {
       analysis.source = "metadata";
+      extractedPages = [{ pageNum: 1, text: chunks[0] }];
     }
   } catch (error) {
     analysis.source = mimeType.startsWith("image/") ? "ocr-fallback" : "parser-fallback";
@@ -265,6 +303,12 @@ export async function analyzeReportFile({
   analysis.metrics = parsed.metrics;
   analysis.trendPoint = parsed.trendPoint;
   analysis.metricCount = Object.keys(parsed.metrics).length;
+
+  const readings = extractedPages.length
+    ? extractReadingsFromPages(extractedPages, { date: analysis.date })
+    : extractReadingsFromText(combinedText, { date: analysis.date });
+  analysis.readings = readings;
+  analysis.readingCount = readings.length;
 
   return analysis;
 }
