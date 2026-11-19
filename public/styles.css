@@ -354,11 +354,18 @@ textarea::placeholder {
   border-radius: var(--radius-sm);
   padding: 14px 16px;
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 14px;
+  flex-direction: column;
+  gap: 12px;
   background: var(--bg);
   transition: border-color var(--motion-fast) var(--ease-productive);
+}
+
+.report-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 14px;
+  width: 100%;
 }
 
 .report-item:hover {
@@ -374,6 +381,76 @@ textarea::placeholder {
 
 .report-item a:hover {
   text-decoration: underline;
+}
+
+.report-readings {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+  width: 100%;
+}
+
+.report-readings-summary {
+  cursor: pointer;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--primary);
+  user-select: none;
+  padding: 4px 0;
+}
+
+.report-readings-summary:hover {
+  color: var(--primary-hover);
+}
+
+.report-readings-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 8px;
+  font-size: 0.85rem;
+  background: var(--bg-elev);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+}
+
+.report-readings-table th, .report-readings-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+.report-readings-table th {
+  background: var(--primary-tint);
+  font-weight: 600;
+  color: var(--text);
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.badge-in-range {
+  background: var(--success-tint);
+  color: var(--success);
+}
+
+.badge-high, .badge-low {
+  background: var(--danger-tint);
+  color: var(--danger);
+}
+
+.badge-recorded {
+  background: rgba(31, 26, 20, 0.06);
+  color: var(--muted);
 }
 
 /* ---- Toast ---- */

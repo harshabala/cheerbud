@@ -29,4 +29,31 @@ Needs the owner:
 - Real test set of 10+ lab reports.
 - Google Fit replacement / migration decision.
 - PIN pepper decision from October plan.
-Plan score: 5/10 -> 7/10 (Catalogue: 1, Extraction at 95% with 0 silently wrong: 2, Database migration: 1, What changed first screen: 1; Trends for repeated tests and Daily data await real reports and Google Fit decision).
+Plan score: 5/10 (Catalogue: 1, Extraction at 95% with 0 silently wrong: 2, Database migration: 1, What changed first screen: 1; remaining points need owner reports and decisions).
+
+## 2026-11-19 (Follow-up), Antigravity (Gemini 3.8 Flash)
+Workstream: 2 (Extraction you can trust) & Coordinator Review Follow-up
+Done:
+- Wrote ADR 0002 (`docs/adr/0002-second-device-local-pin.md`) settling 2nd-device sign-in with local PIN (omitting PIN hashes from `identity.json` cloud sync; local PIN establishment on second devices).
+- Implemented `public/src/reportsView.js` displaying extracted lab readings directly in the UI under Recent Reports, showing test names, values, units, printed reference ranges, status badges, and source location provenance.
+- Updated `public/app.js` and `public/styles.css` with responsive, accessible styling for extracted results.
+- Updated `scripts/seed-synthetic-demo.js` to generate synthetic PDF lab reports and populate reports alongside time-series observations.
+- Added unit test suite `tests/frontend/reportsView.test.js` (8 tests passing).
+- Captured distinct screenshots for `docs/screenshots/dashboard.png` and `docs/screenshots/trends.png` from running application using headless browser. Verified distinct SHA-1 checksums via `shasum`.
+
+Verified:
+- `npm test`: 23 test files passed, 303 tests passed (0 failures) in 6.66s.
+- `npm run lint`: clean, 0 errors/warnings.
+- `shasum docs/screenshots/*.png`:
+  - `a072e734a085a5ef0bb681bdc0757ab8b2769e63  docs/screenshots/dashboard.png`
+  - `e6ab2e27963022c5ce2ab861bb8f5ec5fe9c33cc  docs/screenshots/trends.png`
+
+Commits: <pending>
+Not verified:
+- Real lab reports from owner (synthetic reports used).
+- Desktop app signing.
+Needs the owner:
+- Real test set of 10+ lab reports.
+- Google Fit replacement decision.
+- Feel review.
+Plan score: 5/10 (evidence-based against 10-point plan: catalogue: 1; extraction at 95% with 0 silently wrong: 2; database migration: 1; "what changed" first screen: 1; repeated test trends: 0 [needs owner reports]; daily & lab data together: 0 [needs owner daily data]; insights that cite: 0 [needs eval set]; owner accepts feel: 0 [needs owner]). Total verified score: 5/10.

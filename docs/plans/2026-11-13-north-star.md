@@ -70,6 +70,7 @@ Gaps:
 - **Done when:** at least 95 % of values in the test set are read correctly, and none is silently
   wrong.
 - 2026-11-19 (agent): built `src/services/labReportExtractor.js` and integrated with `reportAnalysisService.js` to parse tabular lab readings, extract printed reference ranges (low/high/text), and preserve exact page and line region provenance. Uncertain readings are routed to legacy unrecognised readings for confirmation, never guessed. Built comprehensive test set of 10 synthetic panels across 71 ground-truth values (`tests/fixtures/syntheticLabReports.js`). Verified with `npx vitest run tests/services/extractionPipeline.test.js`: 71/71 (100%) extracted correctly, 0 silently wrong values, multi-page provenance and SQLite measureStore end-to-end integration verified.
+- 2026-11-19 (agent): ADR 0002 for 2nd-device sign-in with local PIN (no PIN hashes in iCloud identity.json). Extracted lab results displayed directly in interface under Recent Reports with test count, printed reference ranges, status badges, and source provenance (tests/frontend/reportsView.test.js, 303 unit tests pass). Distinct screenshots dashboard.png and trends.png captured from running app and verified via shasum.
 
 ### 3. A proper store
 - Move from JSON files to a local database with a time series per measure and a record of where

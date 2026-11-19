@@ -214,8 +214,22 @@ function formatBytes(bytes) {
 }
 
 function summarizeExtractedMetrics(report) {
-  const metrics = report?.analysis?.metrics || {};
+  const analysis = report?.analysis || {};
+  const metrics = analysis.metrics || {};
+  const readings = Array.isArray(analysis.readings) ? analysis.readings : [];
   const parts = [];
+
+  if (readings.length > 0) {
+    parts.push(`${readings.length} lab reading${readings.length === 1 ? "" : "s"}`);
+    const outOfRange = readings.filter((r) => {
+      const { value, range } = r;
+      if (typeof value !== "number" || !range) return false;
+      return (typeof range.low === "number" && value < range.low) || (typeof range.high === "number" && value > range.high);
+    });
+    if (outOfRange.length > 0) {
+      parts.push(`${outOfRange.length} outside printed range`);
+    }
+  }
 
   if (metrics.steps) parts.push(`Steps: ${metrics.steps}`);
   if (metrics.calories) parts.push(`Calories: ${metrics.calories}`);
@@ -345,7 +359,12 @@ async function showDashboard() {
   const data = await api("/api/dashboard");
   renderCards(data.summary);
   renderTrend(data.trend);
-  renderReports(data.reports);
+  try {
+    const reportsView = await import("./src/reportsView.js");
+    reportsView.renderReports(document, reportNode, data.reports, { onOpenReport: openReportFile });
+  } catch {
+    renderReports(data.reports);
+  }
   renderIntegrationStatus(data.integrations);
   hydrateSyncForms(data.integrations);
   try {
@@ -389,7 +408,7 @@ if (uploadForm) {
       formEl.reset();
       await showDashboard();
 
-      const count = Number(payload?.report?.analysis?.metricCount || 0);
+      const count = Number(payload?.report?.analysis?.readingCount || payload?.report?.analysis?.metricCount || 0);
       if (count > 0) {
         showToast(`Report uploaded. Detected ${count} health metric(s).`);
       } else {
