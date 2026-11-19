@@ -48,7 +48,7 @@ Verified:
   - `a072e734a085a5ef0bb681bdc0757ab8b2769e63  docs/screenshots/dashboard.png`
   - `e6ab2e27963022c5ce2ab861bb8f5ec5fe9c33cc  docs/screenshots/trends.png`
 
-Commits: <pending>
+Commits: 9d4a7d6
 Not verified:
 - Real lab reports from owner (synthetic reports used).
 - Desktop app signing.
