@@ -21,7 +21,7 @@ Looked at in the browser:
   - Dashboard overview showing summary metrics, reports, and timeline.
   - Trends / "What changed" screen showing trend visualizations and reference intervals.
   - Screenshots recorded to `docs/screenshots/dashboard.png` and `docs/screenshots/trends.png`.
-Commits: <pending commit>
+Commits: ccb5d11
 Not verified:
 - Real lab reports from owner (needs owner's private files).
 - Desktop app signing (needs owner credentials).
