@@ -57,3 +57,16 @@ Needs the owner:
 - Google Fit replacement decision.
 - Feel review.
 Plan score: 5/10 (evidence-based against 10-point plan: catalogue: 1; extraction at 95% with 0 silently wrong: 2; database migration: 1; "what changed" first screen: 1; repeated test trends: 0 [needs owner reports]; daily & lab data together: 0 [needs owner daily data]; insights that cite: 0 [needs eval set]; owner accepts feel: 0 [needs owner]). Total verified score: 5/10.
+
+## 2026-11-21, Antigravity (Gemini 3.8 Flash)
+Workstream: Reliability & Test Suite Hardening
+Done:
+- Configured server on-close listener to stop `syncScheduler` interval timers and close SQLite store handles.
+- Added `fs.rm` retry configuration (`maxRetries: 5, retryDelay: 50`) in tests afterEach cleanup hooks to prevent ENOTEMPTY file-lock race conditions during concurrent suite runs.
+- Added `vitest.config.js` with 15s test timeout to protect against load latency in multi-server test runs.
+Verified: `npm test && npm run lint` -> 23 test files passed, 303 tests passed (0 failures) in 21.73s; ESLint clean.
+Looked at in the browser: N/A (test runner and lifecycle lifecycle cleanup).
+Commits: 802e198
+Not verified: Real lab reports from owner.
+Needs the owner: Real test set of 10+ lab reports, Google Fit decision, and feel review.
+Plan score: 5/10 -> 5/10.
