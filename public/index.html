@@ -103,6 +103,7 @@
           <div class="user-avatar" id="userAvatar">M</div>
           <div>
             <div class="user-name" id="userName">Me</div>
+            <select id="profileSwitcher" class="profile-select" style="margin-top: 4px; font-size: 0.8rem; background: var(--bg-card); border: 1px solid var(--border); border-radius: 6px; padding: 2px 6px; color: var(--text);" aria-label="Active family profile"></select>
           </div>
         </div>
         <div class="user-dropdown">
@@ -114,6 +115,7 @@
           </button>
           <div class="user-dropdown-menu" id="userDropdownMenu">
             <button class="dropdown-item" id="myProfileBtn">My Profile</button>
+            <button class="dropdown-item" id="familyProfilesBtn">Family Profiles</button>
             <button class="dropdown-item" id="changePinBtn">Change PIN</button>
             <div class="dropdown-divider"></div>
             <button class="dropdown-item" id="aiInsightsBtn">AI Insights</button>
@@ -147,6 +149,29 @@
               <input type="password" name="pin" placeholder="4-6 digits" maxlength="6" pattern="\d{4,6}" required />
             </label>
             <button type="submit" class="btn-primary">Create User</button>
+          </form>
+        </div>
+      </section>
+
+      <section id="familyProfilesPanel" class="panel settings-panel flow-hidden" data-default-hidden="true">
+        <div class="manage-users-header">
+          <h2>Family Profiles</h2>
+          <button id="closeFamilyProfilesBtn" class="btn-secondary">Close</button>
+        </div>
+        <p class="small-text">Keep health records for family members (e.g. parent, child, spouse). Each profile has its own separate timeline, reports, and measures without needing separate PINs.</p>
+        <div id="familyProfilesList" class="user-list"></div>
+        <div class="settings-add-user">
+          <h3 style="font-family: 'Instrument Serif', serif; font-size: 1.1rem; margin-bottom: 10px;">Add Family Profile</h3>
+          <form id="addFamilyProfileForm" class="form-stack">
+            <label>
+              Name
+              <input type="text" name="name" placeholder="e.g. Dad, Mom, Anna" required />
+            </label>
+            <label>
+              Relationship (optional)
+              <input type="text" name="relationship" placeholder="e.g. Parent, Child, Spouse" />
+            </label>
+            <button type="submit" class="btn-primary">Add Family Profile</button>
           </form>
         </div>
       </section>
@@ -223,6 +248,19 @@
             </label>
             <button class="btn-primary" type="submit">Upload Report</button>
           </form>
+
+          <div style="margin-top: 24px; border-top: 1px solid var(--border); padding-top: 16px;">
+            <h3>Bulk Import from Folder</h3>
+            <p class="small-text">Import past PDF reports from a local folder (e.g. <code>~/Documents/03 Health</code>). Skips duplicate files by content hash.</p>
+            <form id="bulkImportForm" class="form-stack">
+              <label>
+                Folder Path
+                <input type="text" name="folderPath" placeholder="~/Documents/03 Health" value="~/Documents/03 Health" required />
+              </label>
+              <button class="btn-secondary" type="submit" id="bulkImportBtn">Import Folder</button>
+            </form>
+            <div id="bulkImportStatus" class="small-text" style="margin-top: 8px;"></div>
+          </div>
         </div>
       </section>
 

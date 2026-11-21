@@ -32,9 +32,13 @@ export function formatNumber(v) {
 
 // points: [{ observedOn, value, range: {low, high, text}|null, provenance }]
 // Only numeric points are drawn. The shaded band is the range printed on each report.
-export function buildChartModel(points, box = CHART) {
+// events: [{ category: 'medication'|'supplement'|'event', name, details, startDate, endDate }]
+export function buildChartModel(points, boxOrEvents = CHART, maybeEvents = []) {
+  const box = Array.isArray(boxOrEvents) ? CHART : (boxOrEvents || CHART);
+  const rawEvents = Array.isArray(boxOrEvents) ? boxOrEvents : (maybeEvents || []);
+
   const numeric = (points || []).filter((p) => typeof p.value === "number" && Number.isFinite(p.value));
-  if (!numeric.length) return { empty: true, points: [], bands: [], yTicks: [], xTicks: [], line: "" };
+  if (!numeric.length) return { empty: true, points: [], bands: [], yTicks: [], xTicks: [], line: "", events: [] };
 
   const innerW = box.width - box.left - box.right;
   const innerH = box.height - box.top - box.bottom;
@@ -74,6 +78,29 @@ export function buildChartModel(points, box = CHART) {
     if (x1 > x0) bands.push({ x: x0, y: top, width: x1 - x0, height: Math.max(bottom - top, 0), text: r.text || null });
   });
 
+  // Timeline events (medications, supplements, illness/diet events) drawn against the date span
+  const chartEvents = [];
+  for (const ev of rawEvents) {
+    if (!ev.startDate) continue;
+    const sDay = dayNumber(ev.startDate);
+    const eDay = ev.endDate ? dayNumber(ev.endDate) : maxDay;
+    if (sDay > maxDay || eDay < minDay) continue;
+
+    const clampedStart = Math.max(sDay, minDay);
+    const clampedEnd = Math.min(eDay, maxDay);
+    const x0 = x(clampedStart);
+    const x1 = ev.endDate ? x(clampedEnd) : box.left + innerW;
+    const width = Math.max(x1 - x0, 2);
+
+    chartEvents.push({
+      ...ev,
+      x: x0,
+      width,
+      isRange: Boolean(ev.endDate && ev.endDate !== ev.startDate),
+      isOngoing: !ev.endDate
+    });
+  }
+
   const fmtDate = (d) => new Date(d * 86_400_000).toISOString().slice(0, 10);
   const xTicks = numeric.length === 1
     ? [{ x: dots[0].x, label: numeric[0].observedOn }]
@@ -84,6 +111,7 @@ export function buildChartModel(points, box = CHART) {
     box,
     points: dots,
     bands,
+    events: chartEvents,
     yTicks: yTicks.map((v) => ({ y: y(v), label: formatNumber(v) })),
     xTicks,
     line: dots.length > 1 ? dots.map((d, i) => `${i ? "L" : "M"}${d.x.toFixed(1)} ${d.y.toFixed(1)}`).join(" ") : ""
@@ -119,6 +147,25 @@ export function renderTrendChart(doc, model, { name, unit } = {}) {
     const rect = el("rect", { x: band.x, y: band.y, width: band.width, height: band.height, class: "trend-band" });
     rect.appendChild(el("title", {}, band.text ? `Range printed on the report: ${band.text}` : "Range printed on the report"));
     svg.appendChild(rect);
+  }
+
+  const innerH = b.height - b.top - b.bottom;
+  for (const ev of (model.events || [])) {
+    const eventClass = ev.category === "medication" ? "trend-event-med" : ev.category === "supplement" ? "trend-event-supp" : "trend-event-life";
+    if (ev.isRange) {
+      const rect = el("rect", { x: ev.x, y: b.top, width: ev.width, height: innerH, class: `trend-event-band ${eventClass}` });
+      const desc = `${ev.name}${ev.details ? ` (${ev.details})` : ""}: ${ev.startDate} to ${ev.endDate}`;
+      rect.appendChild(el("title", {}, desc));
+      svg.appendChild(rect);
+    }
+    const line = el("line", { x1: ev.x, x2: ev.x, y1: b.top, y2: b.top + innerH, class: `trend-event-line ${eventClass}` });
+    const desc = `${ev.category.toUpperCase()}: ${ev.name}${ev.details ? ` (${ev.details})` : ""}${ev.isOngoing ? ` (started ${ev.startDate}, ongoing)` : ` (${ev.startDate}${ev.endDate ? ` to ${ev.endDate}` : ""})`}`;
+    line.appendChild(el("title", {}, desc));
+    svg.appendChild(line);
+
+    const label = el("text", { x: ev.x + 3, y: b.top + 12, class: `trend-event-tag ${eventClass}` }, ev.name);
+    label.appendChild(el("title", {}, desc));
+    svg.appendChild(label);
   }
   for (const t of model.xTicks) {
     svg.appendChild(el("text", { x: t.x, y: b.height - 10, class: "trend-axis", "text-anchor": "middle" }, t.label));

@@ -27,6 +27,17 @@ CREATE TABLE IF NOT EXISTS user_map (
   user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   subject_id TEXT NOT NULL UNIQUE
 );
+CREATE TABLE IF NOT EXISTS profiles (
+  id TEXT PRIMARY KEY,
+  owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  relationship TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS profile_map (
+  profile_id TEXT PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE,
+  subject_id TEXT NOT NULL UNIQUE
+);
 `;
 
 const rowToUser = (r) => r && ({
@@ -34,10 +45,16 @@ const rowToUser = (r) => r && ({
   failedAttempts: r.failed_attempts, lockedUntil: r.locked_until, aiSettings: JSON.parse(r.ai_settings)
 });
 
+const rowToProfile = (r) => r && ({
+  id: r.id, ownerId: r.owner_id, name: r.name, relationship: r.relationship, createdAt: r.created_at
+});
+
 const SNAPSHOT_TABLES = {
   users: ["id", "name", "pin_hash", "is_admin", "created_at", "failed_attempts", "locked_until", "ai_settings"],
   integration_settings: ["user_id", "name", "settings"],
-  user_map: ["user_id", "subject_id"]
+  user_map: ["user_id", "subject_id"],
+  profiles: ["id", "owner_id", "name", "relationship", "created_at"],
+  profile_map: ["profile_id", "subject_id"]
 };
 
 export function createIdentityStore({ dbPath }) {
@@ -104,8 +121,35 @@ export function createIdentityStore({ dbPath }) {
         return row?.subject_id ?? null;
       });
     },
-    getSubjectId: (userId) => db.prepare("SELECT subject_id FROM user_map WHERE user_id = ?").get(userId)?.subject_id ?? null,
-    mappedSubjectIds: () => db.prepare("SELECT subject_id FROM user_map").all().map((r) => r.subject_id),
+    listProfiles: (ownerId) => db.prepare("SELECT * FROM profiles WHERE owner_id = ? ORDER BY created_at, id").all(ownerId).map(rowToProfile),
+    getProfile: (id) => rowToProfile(db.prepare("SELECT * FROM profiles WHERE id = ?").get(id)),
+    insertProfile(profile, subjectId) {
+      return tx(() => {
+        db.prepare("INSERT INTO profiles (id, owner_id, name, relationship, created_at) VALUES (?, ?, ?, ?, ?)").run(
+          profile.id, profile.ownerId, profile.name, profile.relationship || "", profile.createdAt
+        );
+        db.prepare("INSERT INTO profile_map (profile_id, subject_id) VALUES (?, ?)").run(profile.id, subjectId);
+        return { id: profile.id, subjectId };
+      });
+    },
+    deleteProfile(id) {
+      return tx(() => {
+        const row = db.prepare("SELECT subject_id FROM profile_map WHERE profile_id = ?").get(id);
+        db.prepare("DELETE FROM profiles WHERE id = ?").run(id);
+        return row?.subject_id ?? null;
+      });
+    },
+    getSubjectId: (id) => {
+      const user = db.prepare("SELECT subject_id FROM user_map WHERE user_id = ?").get(id);
+      if (user) return user.subject_id;
+      const profile = db.prepare("SELECT subject_id FROM profile_map WHERE profile_id = ?").get(id);
+      return profile?.subject_id ?? null;
+    },
+    mappedSubjectIds: () => {
+      const users = db.prepare("SELECT subject_id FROM user_map").all().map((r) => r.subject_id);
+      const profiles = db.prepare("SELECT subject_id FROM profile_map").all().map((r) => r.subject_id);
+      return [...users, ...profiles];
+    },
     getIntegrationSettings: (userId, name) => {
       const row = db.prepare("SELECT settings FROM integration_settings WHERE user_id = ? AND name = ?").get(userId, name);
       return row ? JSON.parse(row.settings) : null;

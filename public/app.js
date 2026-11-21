@@ -7,6 +7,7 @@ const toastNode = document.getElementById("toast");
 const auth = {
   sessionId: localStorage.getItem('sessionId'),
   userId: localStorage.getItem('userId'),
+  activeProfileId: localStorage.getItem('activeProfileId') || localStorage.getItem('userId'),
   name: localStorage.getItem('userName'),
   isAdmin: localStorage.getItem('isAdmin') === 'true'
 };
@@ -14,10 +15,12 @@ const auth = {
 function setSession(sessionId, userId, name, isAdmin) {
   auth.sessionId = sessionId;
   auth.userId = userId;
+  auth.activeProfileId = userId;
   auth.name = name;
   auth.isAdmin = isAdmin;
   localStorage.setItem('sessionId', sessionId);
   localStorage.setItem('userId', userId);
+  localStorage.setItem('activeProfileId', userId);
   localStorage.setItem('userName', name);
   localStorage.setItem('isAdmin', String(isAdmin));
 }
@@ -37,10 +40,12 @@ function updateSessionProfile({ name, isAdmin } = {}) {
 function clearSession() {
   auth.sessionId = null;
   auth.userId = null;
+  auth.activeProfileId = null;
   auth.name = null;
   auth.isAdmin = false;
   localStorage.removeItem('sessionId');
   localStorage.removeItem('userId');
+  localStorage.removeItem('activeProfileId');
   localStorage.removeItem('userName');
   localStorage.removeItem('isAdmin');
 }
@@ -53,6 +58,9 @@ function hideLoginScreen() {
 async function api(url, options = {}) {
   const headers = { ...options.headers };
   if (auth.sessionId) headers['x-session-id'] = auth.sessionId;
+  if (auth.activeProfileId && auth.activeProfileId !== auth.userId) {
+    headers['x-profile-id'] = auth.activeProfileId;
+  }
   const res = await fetch(url, { ...options, headers });
   const data = await res.json().catch(() => ({}));
   if (res.status === 401) {
@@ -350,9 +358,35 @@ function hydrateSyncForms(integrations = {}) {
   }
 }
 
+async function refreshProfiles() {
+  const profileSwitcher = document.getElementById("profileSwitcher");
+  if (!profileSwitcher) return;
+  try {
+    const { profiles } = await api("/api/profiles");
+    profileSwitcher.innerHTML = "";
+    for (const p of profiles) {
+      const opt = document.createElement("option");
+      opt.value = p.id;
+      opt.textContent = p.isSelf ? `${p.name} (Me)` : `${p.name}${p.relationship ? ` (${p.relationship})` : ""}`;
+      if (p.id === (auth.activeProfileId || auth.userId)) {
+        opt.selected = true;
+      }
+      profileSwitcher.appendChild(opt);
+    }
+    const currentNameEl = document.getElementById("userName");
+    const activeP = profiles.find((p) => p.id === (auth.activeProfileId || auth.userId));
+    if (currentNameEl && activeP) {
+      currentNameEl.textContent = activeP.name;
+    }
+  } catch (err) {
+    console.warn("Could not load profiles:", err?.message);
+  }
+}
+
 async function showDashboard() {
   setAppShellVisible(true);
   setFocusedPanel(null);
+  await refreshProfiles();
   if (typeof window.renderHeader === "function") {
     window.renderHeader(auth.name, auth.isAdmin);
   }
@@ -473,6 +507,165 @@ if (appleHealthForm) {
       showToast(error.message, "error");
     } finally {
       setLoading(submitBtn, false);
+    }
+  });
+}
+
+const profileSwitcher = document.getElementById("profileSwitcher");
+if (profileSwitcher) {
+  profileSwitcher.addEventListener("change", async () => {
+    auth.activeProfileId = profileSwitcher.value;
+    localStorage.setItem("activeProfileId", auth.activeProfileId);
+    await showDashboard();
+    const selText = profileSwitcher.options[profileSwitcher.selectedIndex]?.text || "";
+    showToast(`Switched profile to ${selText}`);
+  });
+}
+
+const familyProfilesBtn = document.getElementById("familyProfilesBtn");
+const closeFamilyProfilesBtn = document.getElementById("closeFamilyProfilesBtn");
+const familyProfilesPanel = document.getElementById("familyProfilesPanel");
+const familyProfilesList = document.getElementById("familyProfilesList");
+const addFamilyProfileForm = document.getElementById("addFamilyProfileForm");
+
+async function renderFamilyProfilesList() {
+  if (!familyProfilesList) return;
+  try {
+    const { profiles } = await api("/api/profiles");
+    familyProfilesList.innerHTML = "";
+    const nonSelf = profiles.filter((p) => !p.isSelf);
+    if (!nonSelf.length) {
+      familyProfilesList.innerHTML = "<p class='small-text'>No family profiles yet. Add one below.</p>";
+      return;
+    }
+    for (const p of nonSelf) {
+      const item = document.createElement("div");
+      item.className = "user-item";
+      item.style.display = "flex";
+      item.style.justifyContent = "space-between";
+      item.style.alignItems = "center";
+      item.style.padding = "8px 12px";
+      item.style.border = "1px solid var(--border)";
+      item.style.borderRadius = "8px";
+      item.style.marginBottom = "8px";
+
+      const meta = document.createElement("div");
+      meta.className = "user-meta";
+      const nameEl = document.createElement("div");
+      nameEl.className = "user-item-name";
+      nameEl.style.fontWeight = "600";
+      nameEl.textContent = p.name;
+      const subEl = document.createElement("div");
+      subEl.className = "user-item-sub";
+      subEl.style.fontSize = "0.8rem";
+      subEl.style.color = "var(--text-secondary)";
+      subEl.textContent = p.relationship || "Family Member";
+      meta.appendChild(nameEl);
+      meta.appendChild(subEl);
+
+      const delBtn = document.createElement("button");
+      delBtn.className = "btn-secondary btn-sm";
+      delBtn.style.padding = "2px 8px";
+      delBtn.style.fontSize = "0.75rem";
+      delBtn.textContent = "Delete";
+      delBtn.addEventListener("click", async () => {
+        if (!confirm(`Delete profile for ${p.name}? This will remove their records.`)) return;
+        try {
+          await api(`/api/profiles/${encodeURIComponent(p.id)}`, { method: "DELETE" });
+          if (auth.activeProfileId === p.id) {
+            auth.activeProfileId = auth.userId;
+            localStorage.setItem("activeProfileId", auth.userId);
+          }
+          await renderFamilyProfilesList();
+          await refreshProfiles();
+          await showDashboard();
+          showToast(`Deleted ${p.name}`);
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+      });
+
+      item.appendChild(meta);
+      item.appendChild(delBtn);
+      familyProfilesList.appendChild(item);
+    }
+  } catch (err) {
+    familyProfilesList.innerHTML = `<p class='small-text'>Error: ${err.message}</p>`;
+  }
+}
+
+if (familyProfilesBtn && familyProfilesPanel) {
+  familyProfilesBtn.addEventListener("click", () => {
+    familyProfilesPanel.classList.remove("flow-hidden");
+    familyProfilesPanel.dataset.defaultHidden = "false";
+    renderFamilyProfilesList();
+  });
+}
+
+if (closeFamilyProfilesBtn && familyProfilesPanel) {
+  closeFamilyProfilesBtn.addEventListener("click", () => {
+    familyProfilesPanel.classList.add("flow-hidden");
+    familyProfilesPanel.dataset.defaultHidden = "true";
+  });
+}
+
+if (addFamilyProfileForm) {
+  addFamilyProfileForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const fd = new FormData(addFamilyProfileForm);
+    const name = fd.get("name")?.trim();
+    const relationship = fd.get("relationship")?.trim();
+    if (!name) return;
+    try {
+      await api("/api/profiles", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, relationship })
+      });
+      addFamilyProfileForm.reset();
+      await renderFamilyProfilesList();
+      await refreshProfiles();
+      showToast(`Added profile for ${name}`);
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  });
+}
+
+const bulkImportForm = document.getElementById("bulkImportForm");
+const bulkImportBtn = document.getElementById("bulkImportBtn");
+const bulkImportStatus = document.getElementById("bulkImportStatus");
+
+if (bulkImportForm) {
+  bulkImportForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const fd = new FormData(bulkImportForm);
+    const folderPath = fd.get("folderPath")?.trim();
+    if (!folderPath) return;
+
+    try {
+      setLoading(bulkImportBtn, true);
+      if (bulkImportStatus) bulkImportStatus.textContent = "Scanning and importing reports...";
+      const res = await api("/api/reports/bulk-import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ folderPath })
+      });
+      const msg = `Bulk import complete: ${res.totalImported} imported, ${res.totalSkipped} duplicates skipped, ${res.totalUnreadable} unreadable.`;
+      if (bulkImportStatus) {
+        bulkImportStatus.textContent = msg;
+        if (res.unreadable?.length) {
+          const list = res.unreadable.map((u) => `${u.file} (${u.reason})`).join(", ");
+          bulkImportStatus.textContent += ` Unreadable: ${list}`;
+        }
+      }
+      showToast(msg);
+      await showDashboard();
+    } catch (err) {
+      if (bulkImportStatus) bulkImportStatus.textContent = `Error: ${err.message}`;
+      showToast(err.message, "error");
+    } finally {
+      setLoading(bulkImportBtn, false);
     }
   });
 }

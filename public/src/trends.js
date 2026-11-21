@@ -59,13 +59,13 @@ export function renderChanges(doc, container, changes, { onSelect } = {}) {
   section("Changed since the previous reading", changes.changed, "No measure has two readings that differ yet.");
 }
 
-export function renderSeries(doc, container, series) {
+export function renderSeries(doc, container, series, { onAddEvent, onDeleteEvent } = {}) {
   container.replaceChildren();
   const synthetic = series.points.some((p) => p.provenance.sourceKind === "synthetic");
   if (synthetic) container.appendChild(h(doc, "p", { class: "synthetic-banner", role: "note" }, SYNTHETIC_NOTICE));
   container.appendChild(h(doc, "h3", {}, series.unit ? `${series.name} (${series.unit})` : series.name));
 
-  const model = buildChartModel(series.points);
+  const model = buildChartModel(series.points, undefined, series.events || []);
   if (model.empty) {
     container.appendChild(h(doc, "p", { class: "small-text" }, series.points.length ? "These are text findings, so there is no line to draw." : "No readings for this measure yet."));
   } else {
@@ -94,6 +94,74 @@ export function renderSeries(doc, container, series) {
     h(doc, "thead", {}, h(doc, "tr", {}, ...["Date", "Value", "Printed range", "Source", "Read on", "Read confidence"].map((t) => h(doc, "th", { scope: "col" }, t)))),
     rows);
   container.appendChild(table);
+
+  const eventsBox = h(doc, "div", { class: "timeline-events-box", style: "margin-top: 24px; border-top: 1px solid var(--border); padding-top: 16px;" },
+    h(doc, "h4", {}, "Medications & Life Events on this Timeline"),
+    h(doc, "p", { class: "small-text" }, "Enter start and stop dates for medicines, supplements, illness, travel, or diet changes so trends can be read against life context. Entered by hand; never inferred."));
+
+  const evList = h(doc, "ul", { class: "timeline-events-list", style: "list-style:none;padding:0;margin:12px 0;display:grid;gap:8px;" });
+  const events = series.events || [];
+  if (!events.length) {
+    evList.appendChild(h(doc, "li", { class: "small-text" }, "No medicines or life events logged yet for this timeline."));
+  } else {
+    for (const ev of events) {
+      const badge = ev.category === "medication" ? "💊 Med" : ev.category === "supplement" ? "🌿 Supp" : "🗓️ Event";
+      const dateStr = ev.startDate + (ev.endDate ? ` to ${ev.endDate}` : " (ongoing)");
+      const li = h(doc, "li", { class: "timeline-event-item", style: "display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border:1px solid var(--border);border-radius:8px;font-size:0.85rem;" },
+        h(doc, "span", {},
+          h(doc, "strong", {}, `${badge}: ${ev.name}`),
+          ev.details ? h(doc, "span", { style: "color:var(--text-secondary);margin-left:6px;" }, `(${ev.details})`) : "",
+          h(doc, "span", { style: "color:var(--muted);margin-left:8px;" }, dateStr)
+        )
+      );
+      if (onDeleteEvent) {
+        const delBtn = h(doc, "button", { type: "button", class: "btn-secondary btn-sm", style: "padding:2px 8px;font-size:0.75rem;" }, "Delete");
+        delBtn.addEventListener("click", () => onDeleteEvent(ev.id));
+        li.appendChild(delBtn);
+      }
+      evList.appendChild(li);
+    }
+  }
+  eventsBox.appendChild(evList);
+
+  if (onAddEvent) {
+    const form = h(doc, "form", { class: "event-add-form", style: "display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-top:12px;" },
+      h(doc, "label", { class: "small-text", style: "display:flex;flex-direction:column;gap:2px;" }, "Category",
+        h(doc, "select", { name: "category", class: "input-sm" },
+          h(doc, "option", { value: "medication" }, "Medication"),
+          h(doc, "option", { value: "supplement" }, "Supplement"),
+          h(doc, "option", { value: "event" }, "Life Event")
+        )
+      ),
+      h(doc, "label", { class: "small-text", style: "display:flex;flex-direction:column;gap:2px;" }, "Name",
+        h(doc, "input", { type: "text", name: "name", placeholder: "e.g. Metformin", required: "true", class: "input-sm" })
+      ),
+      h(doc, "label", { class: "small-text", style: "display:flex;flex-direction:column;gap:2px;" }, "Dose/Details",
+        h(doc, "input", { type: "text", name: "details", placeholder: "e.g. 500mg daily", class: "input-sm" })
+      ),
+      h(doc, "label", { class: "small-text", style: "display:flex;flex-direction:column;gap:2px;" }, "Start Date",
+        h(doc, "input", { type: "date", name: "startDate", required: "true", class: "input-sm" })
+      ),
+      h(doc, "label", { class: "small-text", style: "display:flex;flex-direction:column;gap:2px;" }, "End Date (optional)",
+        h(doc, "input", { type: "date", name: "endDate", class: "input-sm" })
+      ),
+      h(doc, "button", { type: "submit", class: "btn-primary btn-sm", style: "padding:6px 12px;" }, "+ Add to Timeline")
+    );
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const cat = form.querySelector('[name="category"]').value;
+      const name = form.querySelector('[name="name"]').value;
+      const details = form.querySelector('[name="details"]').value;
+      const startDate = form.querySelector('[name="startDate"]').value;
+      const endDate = form.querySelector('[name="endDate"]').value || null;
+      if (name && startDate) {
+        onAddEvent({ category: cat, name, details, startDate, endDate });
+      }
+    });
+    eventsBox.appendChild(form);
+  }
+
+  container.appendChild(eventsBox);
 }
 
 export async function initTrends(doc, fetchJson) {
@@ -104,7 +172,23 @@ export async function initTrends(doc, fetchJson) {
 
   const show = async (measureId) => {
     try {
-      renderSeries(doc, seriesEl, await fetchJson(`/api/measures/${encodeURIComponent(measureId)}/series`));
+      const series = await fetchJson(`/api/measures/${encodeURIComponent(measureId)}/series`);
+      renderSeries(doc, seriesEl, series, {
+        onAddEvent: async (evData) => {
+          await fetchJson("/api/timeline-events", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(evData)
+          });
+          await show(measureId);
+        },
+        onDeleteEvent: async (evId) => {
+          await fetchJson(`/api/timeline-events/${encodeURIComponent(evId)}`, {
+            method: "DELETE"
+          });
+          await show(measureId);
+        }
+      });
       picker.value = measureId;
     } catch (error) {
       seriesEl.replaceChildren(h(doc, "p", { class: "small-text" }, error.message || "Could not load this measure."));

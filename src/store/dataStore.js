@@ -280,7 +280,11 @@ function createDataStore({
     deleteReportData: withSubject((s, r) => records.deleteReportData(s, r), 0),
     deleteUserData: withSubject((s) => records.deleteUserData(s), undefined),
     userIds: () => identity.listUsers().map((u) => u.id),
-    markMigration: (...a) => records.markMigration(...a)
+    markMigration: (...a) => records.markMigration(...a),
+    addTimelineEvent: (userId, event) => records.addTimelineEvent(requireSubject(userId), event),
+    listTimelineEvents: withSubject((s) => records.listTimelineEvents(s), []),
+    deleteTimelineEvent: withSubject((s, id) => records.deleteTimelineEvent(s, id), false),
+    getTimelineEventsForRange: withSubject((s, min, max) => records.getTimelineEventsForRange(s, min, max), [])
   };
 
   return {
@@ -298,6 +302,25 @@ function createDataStore({
     getUserAiSettings,
     updateUserAiSettings,
     deleteUser,
+    listProfiles(ownerId) { return identity.listProfiles(ownerId); },
+    getProfile(id) { return identity.getProfile(id); },
+    createProfile(ownerId, { name, relationship }) {
+      const id = crypto.randomUUID();
+      const subjectId = crypto.randomUUID();
+      records.ensureSubject(subjectId);
+      identity.insertProfile({ id, ownerId, name, relationship, createdAt: new Date().toISOString() }, subjectId);
+      return identity.getProfile(id);
+    },
+    deleteProfile(ownerId, profileId) {
+      const profile = identity.getProfile(profileId);
+      if (!profile || profile.ownerId !== ownerId) throw notFound();
+      const subjectId = identity.deleteProfile(profileId);
+      if (subjectId) {
+        records.deleteUserData(subjectId);
+        records.deleteSubject(subjectId);
+      }
+      return true;
+    },
     recordFailedLogin,
     clearFailedLogin,
     getUserData,

@@ -10,6 +10,7 @@ import {
   buildReportInsights,
   mergeTrendSeries
 } from "../services/reportAnalysisService.js";
+import { bulkImportFromFolder } from "../services/bulkImportService.js";
 
 export function buildReportPublicPath(userId, storedName) {
   return `/uploads/${encodeURIComponent(userId)}/${encodeURIComponent(storedName)}`;
@@ -168,25 +169,25 @@ export function registerReportRoutes(app, { store, measureStore, uploadsDir, ocr
     if (!rateLimiters.default(req)) {
       return res.status(429).json({ error: "Too many requests. Try again later." });
     }
-    const userId = req.userId;
+    const targetId = req.headers["x-profile-id"] || req.query.profileId || req.userId;
     const state = await store.getState();
-    res.json(buildDashboard(userId, state));
+    res.json(buildDashboard(targetId, state));
   });
 
   app.get("/api/reports", async (req, res) => {
     if (!rateLimiters.default(req)) {
       return res.status(429).json({ error: "Too many requests. Try again later." });
     }
-    const userId = req.userId;
+    const targetId = req.headers["x-profile-id"] || req.query.profileId || req.userId;
     const state = await store.getState();
-    const userData = state.userData[userId];
+    const userData = state.userData[targetId];
     res.json({
-      reports: userData ? userData.reports.map((report) => normalizeReportForClient(userId, report)) : []
+      reports: userData ? userData.reports.map((report) => normalizeReportForClient(targetId, report)) : []
     });
   });
 
   app.post("/api/reports/upload", upload.single("report"), async (req, res) => {
-    const userId = req.userId;
+    const targetId = req.headers["x-profile-id"] || req.body?.profileId || req.userId;
 
     if (!req.file) {
       res.status(400).json({ error: "No report file uploaded." });
@@ -196,7 +197,7 @@ export function registerReportRoutes(app, { store, measureStore, uploadsDir, ocr
     const uploadedAt = new Date().toISOString();
     const filePath = req.file.path;
 
-    const aiSettings = await store.getUserAiSettings(userId);
+    const aiSettings = await store.getUserAiSettings(targetId);
     const liteParseEnabled = aiSettings?.liteParseEnabled || false;
 
     let analysis = {
@@ -221,28 +222,55 @@ export function registerReportRoutes(app, { store, measureStore, uploadsDir, ocr
       analysis.parseWarning = error.message;
     }
 
+    const fileBuffer = await fs.readFile(filePath);
+    const contentHash = crypto.createHash("sha256").update(fileBuffer).digest("hex");
+
     const report = {
       id: crypto.randomUUID(),
       originalName: req.file.originalname,
       storedName: req.file.filename,
       mimeType: req.file.mimetype,
       size: req.file.size,
+      contentHash,
       notes: req.body.notes || "",
       uploadedAt,
-      path: buildReportPublicPath(userId, req.file.filename),
+      path: buildReportPublicPath(targetId, req.file.filename),
       analysis
     };
 
-    await store.addReport(userId, report);
+    await store.addReport(targetId, report);
     if (measureStore) {
       try {
         const { observations, legacy } = observationsFromReport(report);
-        measureStore.addObservations(userId, observations, legacy);
+        measureStore.addObservations(targetId, observations, legacy);
       } catch (error) {
         console.warn("[measures] Could not record report values:", error.message);
       }
     }
     res.status(201).json({ report });
+  });
+
+  app.post("/api/reports/bulk-import", async (req, res) => {
+    const targetId = req.body?.profileId || req.headers["x-profile-id"] || req.userId;
+    const { folderPath } = req.body || {};
+
+    if (!folderPath) {
+      return res.status(400).json({ error: "folderPath is required" });
+    }
+
+    try {
+      const summary = await bulkImportFromFolder({
+        folderPath,
+        userId: targetId,
+        store,
+        measureStore,
+        uploadsDir,
+        ocrCacheDir
+      });
+      res.json(summary);
+    } catch (error) {
+      res.status(error.status || 500).json({ error: error.message });
+    }
   });
 
   app.delete("/api/reports/:id", requireRateLimit(rateLimiters.default), async (req, res) => {

@@ -93,7 +93,7 @@ describe("migration from app-state.json and the first cheerbud.db", () => {
       expect(records, forbidden).not.toContain(forbidden);
     }
     const identity = await store.exportIdentity();
-    expect(Object.keys(identity.tables).sort()).toEqual(["integration_settings", "user_map", "users"]);
+    expect(Object.keys(identity.tables).sort()).toEqual(["integration_settings", "profile_map", "profiles", "user_map", "users"]);
     expect(JSON.stringify(identity)).not.toContain("glucose");
     const map = identity.tables.user_map;
     expect(map).toHaveLength(2);

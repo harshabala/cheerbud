@@ -67,6 +67,17 @@ CREATE TABLE IF NOT EXISTS legacy_records (
   value_json TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS legacy_user ON legacy_records (subject_id, report_id);
+CREATE TABLE IF NOT EXISTS timeline_events (
+  id TEXT PRIMARY KEY,
+  subject_id TEXT NOT NULL,
+  category TEXT NOT NULL CHECK (category IN ('medication', 'supplement', 'event')),
+  name TEXT NOT NULL,
+  details TEXT,
+  start_date TEXT NOT NULL,
+  end_date TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS events_subject_date ON timeline_events (subject_id, start_date);
 `;
 
 export function hashId(...parts) {
@@ -80,7 +91,8 @@ const SNAPSHOT_TABLES = {
   integration_state: ["subject_id", "name", "doc"],
   provenance: ["id", "subject_id", "source_kind", "report_id", "integration", "page", "region", "read_at", "extractor", "extractor_version", "confidence", "raw_label", "raw_value", "raw_unit"],
   observations: ["id", "subject_id", "measure_id", "catalogue_version", "observed_on", "value_num", "value_text", "unit", "range_low", "range_high", "range_text", "provenance_id"],
-  legacy_records: ["id", "subject_id", "scope", "report_id", "key", "value_json"]
+  legacy_records: ["id", "subject_id", "scope", "report_id", "key", "value_json"],
+  timeline_events: ["id", "subject_id", "category", "name", "details", "start_date", "end_date", "created_at"]
 };
 
 export function createMeasureStore({ dbPath }) {
@@ -195,7 +207,49 @@ export function createMeasureStore({ dbPath }) {
       tx(() => {
         db.prepare("DELETE FROM provenance WHERE subject_id = ?").run(subjectId);
         db.prepare("DELETE FROM legacy_records WHERE subject_id = ?").run(subjectId);
+        db.prepare("DELETE FROM timeline_events WHERE subject_id = ?").run(subjectId);
       });
+    },
+    addTimelineEvent(subjectId, event) {
+      return tx(() => {
+        const id = event.id || crypto.randomUUID();
+        const createdAt = event.createdAt || new Date().toISOString();
+        db.prepare(`INSERT INTO timeline_events (id, subject_id, category, name, details, start_date, end_date, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(
+          id, subjectId, event.category, event.name, event.details || null, event.startDate, event.endDate || null, createdAt
+        );
+        return { id, subjectId, ...event, createdAt };
+      });
+    },
+    listTimelineEvents(subjectId) {
+      return db.prepare(`SELECT * FROM timeline_events WHERE subject_id = ? ORDER BY start_date ASC, created_at ASC`).all(subjectId).map((r) => ({
+        id: r.id,
+        subjectId: r.subject_id,
+        category: r.category,
+        name: r.name,
+        details: r.details,
+        startDate: r.start_date,
+        endDate: r.end_date,
+        createdAt: r.created_at
+      }));
+    },
+    deleteTimelineEvent(subjectId, eventId) {
+      return tx(() => {
+        const info = db.prepare(`DELETE FROM timeline_events WHERE subject_id = ? AND id = ?`).run(subjectId, eventId);
+        return info.changes > 0;
+      });
+    },
+    getTimelineEventsForRange(subjectId, minDate, maxDate) {
+      return db.prepare(`SELECT * FROM timeline_events WHERE subject_id = ? AND start_date <= ? AND (end_date IS NULL OR end_date >= ?) ORDER BY start_date ASC`).all(subjectId, maxDate, minDate).map((r) => ({
+        id: r.id,
+        subjectId: r.subject_id,
+        category: r.category,
+        name: r.name,
+        details: r.details,
+        startDate: r.start_date,
+        endDate: r.end_date,
+        createdAt: r.created_at
+      }));
     },
     userIds() { return this.subjectIds(); },
     markMigration(name, at = new Date().toISOString()) {

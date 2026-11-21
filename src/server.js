@@ -22,6 +22,8 @@ import { registerIntegrationRoutes } from "./routes/integrations.js";
 import { registerInsightRoutes } from "./routes/insights.js";
 import { registerSyncRoutes } from "./routes/sync.js";
 import { registerMeasureRoutes } from "./routes/measures.js";
+import { registerProfileRoutes } from "./routes/profiles.js";
+import { registerEventRoutes } from "./routes/events.js";
 
 dotenv.config();
 
@@ -127,7 +129,7 @@ registerAuthRoutes(app, ctx);
 app.use(express.static(publicDir));
 
 app.use(
-  ["/api/dashboard", "/api/reports", "/api/users", "/api/insights", "/api/sync", "/api/export", "/api/import", "/api/integrations", "/api/measures", "/api/changes", "/api/storage"],
+  ["/api/dashboard", "/api/reports", "/api/users", "/api/insights", "/api/sync", "/api/export", "/api/import", "/api/integrations", "/api/measures", "/api/changes", "/api/storage", "/api/profiles", "/api/timeline-events"],
   requireSession
 );
 
@@ -137,6 +139,8 @@ registerUserRoutes(app, ctx);
 registerInsightRoutes(app, ctx);
 registerSyncRoutes(app, ctx);
 registerMeasureRoutes(app, ctx);
+registerProfileRoutes(app, ctx);
+registerEventRoutes(app, ctx);
 
 app.use("/api", apiNotFound);
 app.use(errorHandler);
