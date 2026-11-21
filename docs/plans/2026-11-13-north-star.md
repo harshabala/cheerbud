@@ -100,6 +100,31 @@ Gaps:
   Front-end tests for the main paths.
 - **Done when:** the owner accepts a screen recording of scenarios 1 to 3.
 
+### 8. What the owner needs to put "all my health information" in (coordinator, 2026-11-21)
+
+The owner asked whether CheerBud is missing anything as a product if all their health data goes in. Today it holds
+lab values and Apple Health readings. To be the one place, it needs, in this order:
+
+1. **Bulk import of past reports.** Point CheerBud at a folder (the owner's reports land in
+   `~/Documents/03 Health`), import every PDF, skip duplicates by content hash, and show a list of anything it
+   could not read. Done when: a folder of mixed reports imports in one step, and running it twice adds nothing.
+2. **Family profiles.** The owner keeps reports for family members too (for example a parent's HbA1c). One owner
+   manages several people's records, each with its own timeline, without separate PIN logins.
+3. **Medications and life events on the timeline.** Start and stop dates for medicines and supplements, plus
+   events such as illness, travel or diet change, drawn on every trend so a change in a value can be read
+   against what changed in life. Entered by hand; never inferred.
+4. **A one-page summary for a doctor visit.** Pick a person and a date range; CheerBud makes a PDF with flagged
+   values, trends of the tests that changed, current medicines, and the source of every number. Made on the Mac.
+5. **Retest reminders.** For a repeated test (for example HbA1c), show when it was last done and when it is
+   due, using an interval the owner sets. No medical advice about intervals.
+6. **Reports that are not tables.** Scan and imaging reports (text findings with no numbers) stored, searchable,
+   and on the timeline, with the original file one click away.
+7. **Ask your own records.** "When was my last vitamin D test?" answered from the stored data with links to the
+   rows; with the local model option from workstream 6.
+
+Rules: everything stays on the Mac; nothing diagnoses; ranges stay the ones printed on the report; family data is
+kept apart per person in storage and in exports.
+
 ## Rules for agents
 
 - Health data never leaves the machine unless the owner has turned on an AI provider, and then
