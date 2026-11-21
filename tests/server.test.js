@@ -8,7 +8,7 @@ const cleanupDirs = [];
 
 afterEach(async () => {
   await Promise.all(
-    cleanupDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true }))
+    cleanupDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }))
   );
 });
 

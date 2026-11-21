@@ -195,6 +195,10 @@ export async function startServer({ port = preferredPort, maxFallbacks = 20, hos
   while (true) {
     try {
       const { server, port: activePort } = await listenOnPort({ port: currentPort, host });
+      server.on("close", () => {
+        syncScheduler.stop();
+        store.close();
+      });
       console.log(`Health app running on http://${host === "0.0.0.0" ? "localhost" : host}:${activePort}`);
       return { server, port: activePort };
     } catch (error) {

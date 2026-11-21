@@ -3,7 +3,7 @@ import { promises as fs } from "node:fs";
 import { createTempDir, login, setupOwner, startTestServer } from "./helpers/testServer.js";
 
 const dirs = [];
-afterEach(async () => { await Promise.all(dirs.splice(0).map((d) => fs.rm(d, { recursive: true, force: true }))); });
+afterEach(async () => { await Promise.all(dirs.splice(0).map((d) => fs.rm(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }))); });
 
 async function upload(server, sessionId, notes) {
   const form = new FormData();
@@ -54,7 +54,7 @@ describe("measure routes", () => {
       await server.request(`/api/reports/${report.id}`, { method: "DELETE", headers: h });
       expect((await (await server.request("/api/measures/steps/series", { headers: h })).json()).points).toEqual([]);
     } finally { await server.stop(); }
-  });
+  }, 15_000);
 });
 
 describe("orphaned records", () => {
