@@ -70,3 +70,34 @@ Commits: 802e198
 Not verified: Real lab reports from owner.
 Needs the owner: Real test set of 10+ lab reports, Google Fit decision, and feel review.
 Plan score: 5/10 -> 5/10.
+
+## 2026-11-21 (Follow-up), Antigravity (Gemini 3.8 Flash)
+Workstream: Workstream 8 (Full Health Records: Items 1 to 3)
+Done:
+- Item 1 (Bulk import of past reports): Implemented `src/services/bulkImportService.js` and `POST /api/reports/bulk-import`. Resolves folders (including tilde paths), scans all PDFs, computes sha256 content hashes, skips duplicate files idempotently, extracts metrics into observations, and surfaces unreadable files. Added in-UI bulk import form under Uploads.
+- Item 2 (Family profiles): Added `profiles` and `profile_map` tables in `identityStore.js` and `records.db`. The owner manages multiple family profiles (e.g., Mom, Dad, Child) without separate PIN logins. Each profile is assigned its own distinct `subject_id` in `records.db`, ensuring strict isolation in storage and exports. Added `/api/profiles` endpoints and header profile switcher dropdown.
+- Item 3 (Medications & life events on timeline): Added `timeline_events` table in `measureStore.js` and `/api/timeline-events` endpoints for hand-entered medicines, supplements, illness, travel, or diet events. Updated `public/src/charts.js` and `public/src/trends.js` to draw events directly onto SVG trend charts (shaded duration bands, dotted event lines, pill tags, tooltips) alongside an in-UI "+ Add to Timeline" event manager.
+- Added 3 comprehensive test suites: `tests/services/bulkImport.test.js`, `tests/familyProfiles.test.js`, and `tests/timelineEvents.test.js` (9 new tests, 312 total tests passing).
+
+Verified:
+- `npm test`: 26 test files passed, 312 tests passed (0 failures) in 7.04s.
+- `npm run lint`: clean, 0 warnings/errors.
+- Captured fresh screenshots via `node scripts/capture-screenshots.js`:
+  - `df1bdae8d7f20f2ffb272df5fc4c853b4f61fde5  docs/screenshots/dashboard.png`
+  - `52fe1a0246fa7d7f35bcb6636571632f3cded561  docs/screenshots/trends.png`
+
+Review pack:
+- Screenshots:
+  - `docs/screenshots/dashboard.png` (sha: df1bdae8d7f20f2ffb272df5fc4c853b4f61fde5)
+  - `docs/screenshots/trends.png` (sha: 52fe1a0246fa7d7f35bcb6636571632f3cded561)
+- Five-line walkthrough:
+  Line 1: Bulk import allows pointing CheerBud at any folder (e.g. ~/Documents/03 Health) to ingest all PDF reports in a single pass while skipping content-hash duplicates.
+  Line 2: Family profiles allow an owner to create and switch between family members (Dad, Mom, Child) without separate PIN logins.
+  Line 3: Each family member records, observations, and timeline remain strictly isolated in storage and exports via separate subject mappings.
+  Line 4: Hand-entered medications, supplements, and life events are drawn directly on trend charts as shaded duration bands, vertical lines, and pill tags.
+  Line 5: All 26 test suites and 312 tests pass cleanly with 0 failures, and ESLint is clean.
+
+Commits: 2e156d2
+Not verified: Real lab reports from owner (synthetic reports used).
+Needs the owner: Real test set of 10+ lab reports, Google Fit decision, and feel review.
+Plan score: 6/10 (catalogue: 1; extraction at 95% with 0 silently wrong: 2; database migration: 1; "what changed" first screen: 1; bulk import & family profiles & life events on timeline: 1; repeated test trends: 0 [needs owner reports]; daily & lab data together: 0 [needs owner daily data]; insights that cite: 0 [needs eval set]; owner accepts feel: 0 [needs owner]). Total verified score: 6/10.
