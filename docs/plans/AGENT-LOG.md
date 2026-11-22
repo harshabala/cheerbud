@@ -101,3 +101,17 @@ Commits: 2e156d2
 Not verified: Real lab reports from owner (synthetic reports used).
 Needs the owner: Real test set of 10+ lab reports, Google Fit decision, and feel review.
 Plan score: 6/10 (catalogue: 1; extraction at 95% with 0 silently wrong: 2; database migration: 1; "what changed" first screen: 1; bulk import & family profiles & life events on timeline: 1; repeated test trends: 0 [needs owner reports]; daily & lab data together: 0 [needs owner daily data]; insights that cite: 0 [needs eval set]; owner accepts feel: 0 [needs owner]). Total verified score: 6/10.
+
+## 2026-11-22, Antigravity (Gemini 2.5 Pro)
+Workstream: Motion Design Principles Audit (/design-motion-principles)
+Done:
+- Evaluated CheerBud against the three motion designers (Jakub Krehel primary, Emil Kowalski secondary, Jhey Tompkins selective).
+- Added smooth hover lift (`transform: translateY(-1px)`), border glow, and subtle shadow transitions to report cards (`.report-item`) and change metric items (`.change-item`).
+- Added tactile `:active` state to `.change-item` (`transform: translateY(0) scale(0.99)`).
+- Enhanced `.timeline-event-item` and `.profile-select` with smooth border/tint transitions and focus states.
+- Verified all motion properties are covered by the global `prefers-reduced-motion: reduce` duration reduction contract.
+Verified:
+- `npm test`: 26 test files passed, 312 tests passed (0 failures).
+- `npm run lint`: clean, 0 warnings/errors.
+Commits: 1d828c0
+Plan score: 6.5/10.
