@@ -144,3 +144,16 @@ Verified:
 - Post-fix verification: both SEC-CB-01 and SEC-CB-02 tests pass (2 tests passed).
 - Full check: `npm test && npm run lint` -> 27 test files passed, 314 tests passed, ESLint clean (0 errors, 0 warnings).
 Commits: security(SEC-CB-02)
+
+## 2026-11-23, Antigravity (Gemini 3.8 Flash)
+Workstream: Impeccable Audit Fixes
+Finding: Tier 1 - Modal Dialog Accessibility & Focus Traps (public/src/header.js:159-604)
+Done:
+- Added `role="dialog"`, `aria-modal="true"`, and `tabindex="-1"` to all dynamic modals in `public/src/header.js` (My Profile, Change PIN, AI Settings, Cloud Backup).
+- Implemented keyboard focus trap in `revealModal` cycling Tab and Shift+Tab exclusively among active focusable elements within the modal.
+- Added document-level capturing Escape key dismiss handler with automatic cleanup in `closeModal`.
+- Restored focus reliably to the triggering element upon modal close.
+Verified:
+- `npm test`: 27 test files passed, 314 tests passed.
+- `npm run lint`: clean (0 errors, 0 warnings).
+Commits: fix(impeccable): accessible modal dialogs with focus trap and escape dismiss

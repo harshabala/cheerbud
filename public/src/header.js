@@ -16,26 +16,75 @@ function focusPanel(panelId = null) {
   }
 }
 
-function revealModal(overlay) {
-  const heading = overlay.querySelector('h3');
+export function revealModal(overlay) {
+  const card = overlay.querySelector('.modal-card') || overlay;
+  const heading = overlay.querySelector('h3, h2');
   if (heading) {
     heading.id = heading.id || `modal-title-${Date.now()}`;
+    card.setAttribute('aria-labelledby', heading.id);
     overlay.setAttribute('aria-labelledby', heading.id);
   }
-  overlay.setAttribute('role', 'dialog');
-  overlay.setAttribute('aria-modal', 'true');
+  card.setAttribute('role', 'dialog');
+  card.setAttribute('aria-modal', 'true');
+  card.setAttribute('tabindex', '-1');
+  overlay.setAttribute('role', 'presentation');
   overlay.returnFocusTo = document.activeElement;
-  overlay.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') closeModal(overlay);
-  });
+
+  const focusableSelector = 'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+  const onKeyDown = (event) => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      closeModal(overlay);
+      return;
+    }
+    if (event.key === 'Tab') {
+      const focusables = Array.from(overlay.querySelectorAll(focusableSelector)).filter(
+        el => el.offsetParent !== null || (typeof el.getClientRects === 'function' && el.getClientRects().length > 0)
+      );
+      if (focusables.length === 0) {
+        event.preventDefault();
+        return;
+      }
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (event.shiftKey) {
+        if (document.activeElement === first || !overlay.contains(document.activeElement)) {
+          event.preventDefault();
+          last.focus();
+        }
+      } else {
+        if (document.activeElement === last || !overlay.contains(document.activeElement)) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    }
+  };
+
+  overlay._cleanupFocusTrap = () => {
+    document.removeEventListener('keydown', onKeyDown, true);
+  };
+  document.addEventListener('keydown', onKeyDown, true);
+
   requestAnimationFrame(() => {
     overlay.classList.add('is-visible');
-    overlay.querySelector('input:not([type=hidden]), select, textarea, button')?.focus();
+    const firstFocusable = overlay.querySelector('input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled])');
+    if (firstFocusable) {
+      firstFocusable.focus();
+    } else {
+      card.focus();
+    }
   });
 }
 
-function closeModal(overlay) {
+export function closeModal(overlay) {
   if (!overlay) return;
+  if (typeof overlay._cleanupFocusTrap === 'function') {
+    overlay._cleanupFocusTrap();
+    overlay._cleanupFocusTrap = null;
+  }
   if (overlay.returnFocusTo instanceof HTMLElement && overlay.returnFocusTo.isConnected) {
     overlay.returnFocusTo.focus();
   }
@@ -163,7 +212,7 @@ async function showProfileModal() {
   const overlay = document.createElement('div');
   overlay.className = 'modal-overlay';
   overlay.innerHTML = `
-    <div class="modal-card" style="padding:28px;width:min(420px,90%);">
+    <div class="modal-card" role="dialog" aria-modal="true" style="padding:28px;width:min(420px,90%);">
       <h3 style="font-family:'Instrument Serif',serif;color:var(--primary);margin-bottom:12px;">My Profile</h3>
       <p class="small-text" id="profileMeta" style="margin-bottom:16px;color:var(--muted);">Loading your details...</p>
 
@@ -353,7 +402,7 @@ function showChangePinDialog() {
   const overlay = document.createElement('div');
   overlay.className = 'modal-overlay';
   overlay.innerHTML = `
-    <div class="modal-card" style="padding:24px;width:min(360px,90%);text-align:center;">
+    <div class="modal-card" role="dialog" aria-modal="true" style="padding:24px;width:min(360px,90%);text-align:center;">
       <h3 style="font-family:'Instrument Serif',serif;color:var(--primary);margin-bottom:16px;">Change PIN</h3>
       <form id="changePinForm" class="form-stack">
         <label style="color:var(--muted);font-size:0.85rem;">Current PIN<input type="password" name="currentPin" maxlength="6" pattern="\\d{4,6}" required style="margin-top:4px;"/></label>
@@ -413,7 +462,7 @@ async function showAiSettingsModal() {
   const overlay = document.createElement('div');
   overlay.className = 'modal-overlay';
   overlay.innerHTML = `
-    <div class="modal-card" style="padding:28px;width:min(440px,90%);">
+    <div class="modal-card" role="dialog" aria-modal="true" style="padding:28px;width:min(440px,90%);">
       <h3 style="font-family:'Instrument Serif',serif;color:var(--primary);margin-bottom:12px;">AI Health Insights</h3>
 
       <div style="background:var(--primary-tint);border:1px solid rgba(45,90,71,0.12);border-radius:10px;padding:14px;margin-bottom:16px;font-size:0.85rem;line-height:1.6;color:var(--text-secondary);">
@@ -524,7 +573,7 @@ async function showSyncModal() {
   } catch {}
 
   overlay.innerHTML = `
-    <div class="modal-card" style="padding:28px;width:min(400px,90%);">
+    <div class="modal-card" role="dialog" aria-modal="true" style="padding:28px;width:min(400px,90%);">
       <h3 style="font-family:'Instrument Serif',serif;color:var(--primary);margin-bottom:12px;">Cloud Backup</h3>
 
       ${!status.iCloudAvailable ? `
