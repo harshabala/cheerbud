@@ -190,3 +190,14 @@ Verified:
 - `npm test`: 27 test files passed, 315 tests passed.
 - `npm run lint`: clean (0 errors, 0 warnings).
 Commits: fix(impeccable): darken muted text token to meet WCAG AA contrast
+
+## 2026-11-23 (Follow-up), Antigravity (Gemini 3.8 Flash)
+Workstream: Impeccable Audit Fixes
+Finding: Tier 2 - Compose Motion Physics & Remove Bounce Spring (public/styles.css:37,776)
+Done:
+- Replaced bouncy spring easing `cubic-bezier(0.34, 1.56, 0.64, 1)` with composed calm deceleration curve `cubic-bezier(0.16, 1, 0.3, 1)` in `--ease-spring`.
+- Aligns dot-pop and dynamic element entrances with calm, dignified composure standards.
+Verified:
+- `npm test`: 27 test files passed, 315 tests passed.
+- `npm run lint`: clean (0 errors, 0 warnings).
+Commits: fix(impeccable): replace bounce spring easing with calm deceleration curve
