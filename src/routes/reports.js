@@ -26,6 +26,11 @@ export function normalizeReportForClient(userId, report) {
   };
 }
 
+export function resolveUploadDestination(req, uploadsDir) {
+  const userId = req.userId || "default";
+  return path.join(uploadsDir, userId);
+}
+
 function average(values = []) {
   if (!values.length) return 0;
   return Number((values.reduce((sum, value) => sum + value, 0) / values.length).toFixed(2));
@@ -118,8 +123,7 @@ export function registerReportRoutes(app, { store, measureStore, uploadsDir, ocr
 
   const storage = multer.diskStorage({
     destination: (req, _file, cb) => {
-      const userId = req.userId || req.headers["x-user-id"] || "default";
-      const dest = path.join(uploadsDir, userId);
+      const dest = resolveUploadDestination(req, uploadsDir);
       fs.mkdir(dest, { recursive: true })
         .then(() => cb(null, dest))
         .catch((error) => {

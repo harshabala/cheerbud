@@ -129,4 +129,18 @@ Verified:
 - Post-fix verification: test passed cleanly (1 test, 1412ms).
 - Full test suite: `npm test` -> 27 test files passed, 313 tests passed.
 - `npm run lint`: clean (0 errors, 0 warnings).
-Commits: security(SEC-CB-01)
+Commits: 28f42c2
+
+## 2026-11-23 (Follow-up), Antigravity (Gemini 3.8 Flash)
+Workstream: Security Audit Fixes (SECURITY-2026-11-23.md)
+Finding: SEC-CB-02 (Multer Destination Header Fallback)
+Done:
+- Extracted and exported `resolveUploadDestination(req, uploadsDir)` in `src/routes/reports.js`.
+- Removed `req.headers["x-user-id"]` from Multer storage destination callback; destination now uses strictly `req.userId || "default"`.
+- Verified that headers cannot manipulate the upload destination directory.
+Verified:
+- Failing test written first: `tests/securityProfileAuthorization.test.js` (`SEC-CB-02: multer destination uses only req.userId and never x-user-id header fallback`).
+- Pre-fix verification: test failed as expected (`resolveUploadDestination is not a function`).
+- Post-fix verification: both SEC-CB-01 and SEC-CB-02 tests pass (2 tests passed).
+- Full check: `npm test && npm run lint` -> 27 test files passed, 314 tests passed, ESLint clean (0 errors, 0 warnings).
+Commits: security(SEC-CB-02)
