@@ -4,7 +4,10 @@ export function renderHeader(name, isAdmin) {
   const manageUsersBtn = document.getElementById('manageUsersBtn');
   
   if (avatar) avatar.textContent = name ? name[0].toUpperCase() : '?';
-  if (userName) userName.textContent = name || 'Me';
+  if (userName) {
+    userName.textContent = name || 'Me';
+    userName.title = name || 'Me';
+  }
   if (manageUsersBtn) {
     manageUsersBtn.style.display = isAdmin ? 'block' : 'none';
   }
@@ -404,6 +407,7 @@ function createUserListItem(user) {
   const nameLabel = document.createElement('span');
   nameLabel.className = 'user-list-name';
   nameLabel.textContent = name || 'Unknown';
+  nameLabel.title = name || 'Unknown';
 
   info.append(avatar, nameLabel);
 

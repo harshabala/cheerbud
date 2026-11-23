@@ -201,3 +201,15 @@ Verified:
 - `npm test`: 27 test files passed, 315 tests passed.
 - `npm run lint`: clean (0 errors, 0 warnings).
 Commits: fix(impeccable): replace bounce spring easing with calm deceleration curve
+
+## 2026-11-23 (Follow-up), Antigravity (Gemini 3.8 Flash)
+Workstream: Impeccable Audit Fixes
+Finding: Tier 2 - Username Truncation & Label Clarification (public/src/header.js, public/index.html:126)
+Done:
+- Added text ellipsis overflow truncation (`max-width: 140px`, `text-overflow: ellipsis`, `overflow: hidden`, `white-space: nowrap`) on header `.user-name` and user list `.user-list-name`.
+- Added native `title` attribute tooltips on full names for accessibility.
+- Renamed ambiguous dropdown item and section heading from "Manage Users" to "Account PINs" to clearly distinguish account management from athletic family profiles.
+Verified:
+- `npm test`: 27 test files passed, 315 tests passed.
+- `npm run lint`: clean (0 errors, 0 warnings).
+Commits: fix(impeccable): add username string truncation and clarify account pins label
