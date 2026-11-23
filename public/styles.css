@@ -489,12 +489,36 @@ textarea::placeholder {
 }
 
 .toast.success {
-  border-left: 3px solid var(--success);
+  border: 1px solid var(--success);
+  background: var(--bg-elev);
   animation: toast-highlight 1.4s ease forwards;
 }
 
+.toast.success::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--success);
+  margin-right: 10px;
+  vertical-align: middle;
+}
+
 .toast.error {
-  border-left: 3px solid var(--danger);
+  border: 1px solid var(--danger);
+  background: var(--bg-elev);
+}
+
+.toast.error::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--danger);
+  margin-right: 10px;
+  vertical-align: middle;
 }
 
 @keyframes toast-highlight {

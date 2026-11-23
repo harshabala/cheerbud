@@ -169,3 +169,14 @@ Verified:
 - `npm test`: 27 test files passed, 315 tests passed.
 - `npm run lint`: clean (0 errors, 0 warnings).
 Commits: fix(impeccable): 2-step destructive confirmation modals for account and report deletion
+
+## 2026-11-23 (Follow-up), Antigravity (Gemini 3.8 Flash)
+Workstream: Impeccable Audit Fixes
+Finding: Tier 2 - Toast Border Side-Tabs to Status Pills (public/styles.css:492,497)
+Done:
+- Removed `border-left: 3px solid var(--success/--danger)` side-tab slop pattern from `.toast.success` and `.toast.error`.
+- Replaced with full border and dedicated soft status indicator pills (`::before` circular pills).
+Verified:
+- `npm test`: 27 test files passed, 315 tests passed.
+- `npm run lint`: clean (0 errors, 0 warnings).
+Commits: fix(impeccable): replace side-tab borders on toasts with full borders and status pill
