@@ -115,3 +115,18 @@ Verified:
 - `npm run lint`: clean, 0 warnings/errors.
 Commits: 1d828c0
 Plan score: 6.5/10.
+
+## 2026-11-23, Antigravity (Gemini 3.8 Flash)
+Workstream: Security Audit Fixes (SECURITY-2026-11-23.md)
+Finding: SEC-CB-01 (Broken Object Level Authorization / BOLA on profiles)
+Done:
+- Extracted shared `resolveTargetId(req, store)` helper into `src/auth/profileAuth.js`.
+- Enforced `resolveTargetId` in `src/routes/reports.js` (`/api/dashboard`, `/api/reports`, `/api/reports/upload`, `/api/reports/bulk-import`) and `src/routes/measures.js` (`/api/changes`, `/api/measures`, `/api/measures/:id/series`), and updated `src/routes/events.js`.
+- Any unowned profile or cross-user query returns 403 Forbidden; authenticated family profiles owned by the caller succeed.
+Verified:
+- Failing test written first: `tests/securityProfileAuthorization.test.js` (`SEC-CB-01: prevents cross-user access to profile reports, dashboard, and measures`).
+- Pre-fix verification: test failed with expected 403 vs received 200 on cross-user queries.
+- Post-fix verification: test passed cleanly (1 test, 1412ms).
+- Full test suite: `npm test` -> 27 test files passed, 313 tests passed.
+- `npm run lint`: clean (0 errors, 0 warnings).
+Commits: security(SEC-CB-01)

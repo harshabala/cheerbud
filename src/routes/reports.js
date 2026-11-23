@@ -11,6 +11,7 @@ import {
   mergeTrendSeries
 } from "../services/reportAnalysisService.js";
 import { bulkImportFromFolder } from "../services/bulkImportService.js";
+import { resolveTargetId } from "../auth/profileAuth.js";
 
 export function buildReportPublicPath(userId, storedName) {
   return `/uploads/${encodeURIComponent(userId)}/${encodeURIComponent(storedName)}`;
@@ -169,25 +170,41 @@ export function registerReportRoutes(app, { store, measureStore, uploadsDir, ocr
     if (!rateLimiters.default(req)) {
       return res.status(429).json({ error: "Too many requests. Try again later." });
     }
-    const targetId = req.headers["x-profile-id"] || req.query.profileId || req.userId;
-    const state = await store.getState();
-    res.json(buildDashboard(targetId, state));
+    try {
+      const targetId = await resolveTargetId(req, store);
+      const state = await store.getState();
+      res.json(buildDashboard(targetId, state));
+    } catch (error) {
+      res.status(error.status || 500).json({ error: error.message });
+    }
   });
 
   app.get("/api/reports", async (req, res) => {
     if (!rateLimiters.default(req)) {
       return res.status(429).json({ error: "Too many requests. Try again later." });
     }
-    const targetId = req.headers["x-profile-id"] || req.query.profileId || req.userId;
-    const state = await store.getState();
-    const userData = state.userData[targetId];
-    res.json({
-      reports: userData ? userData.reports.map((report) => normalizeReportForClient(targetId, report)) : []
-    });
+    try {
+      const targetId = await resolveTargetId(req, store);
+      const state = await store.getState();
+      const userData = state.userData[targetId];
+      res.json({
+        reports: userData ? userData.reports.map((report) => normalizeReportForClient(targetId, report)) : []
+      });
+    } catch (error) {
+      res.status(error.status || 500).json({ error: error.message });
+    }
   });
 
   app.post("/api/reports/upload", upload.single("report"), async (req, res) => {
-    const targetId = req.headers["x-profile-id"] || req.body?.profileId || req.userId;
+    let targetId;
+    try {
+      targetId = await resolveTargetId(req, store);
+    } catch (error) {
+      if (req.file?.path) {
+        await fs.unlink(req.file.path).catch(() => {});
+      }
+      return res.status(error.status || 500).json({ error: error.message });
+    }
 
     if (!req.file) {
       res.status(400).json({ error: "No report file uploaded." });
@@ -251,7 +268,12 @@ export function registerReportRoutes(app, { store, measureStore, uploadsDir, ocr
   });
 
   app.post("/api/reports/bulk-import", async (req, res) => {
-    const targetId = req.body?.profileId || req.headers["x-profile-id"] || req.userId;
+    let targetId;
+    try {
+      targetId = await resolveTargetId(req, store);
+    } catch (error) {
+      return res.status(error.status || 500).json({ error: error.message });
+    }
     const { folderPath } = req.body || {};
 
     if (!folderPath) {

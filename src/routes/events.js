@@ -1,18 +1,6 @@
+import { resolveTargetId } from "../auth/profileAuth.js";
+
 const ALLOWED_CATEGORIES = new Set(["medication", "supplement", "event"]);
-
-async function resolveTargetId(req, store) {
-  const ownerId = req.userId;
-  const targetId = req.headers["x-profile-id"] || req.query.profileId || ownerId;
-  if (targetId === ownerId) return ownerId;
-
-  const profile = await store.getProfile(targetId);
-  if (!profile || profile.ownerId !== ownerId) {
-    const error = new Error("Not authorized for this profile");
-    error.status = 403;
-    throw error;
-  }
-  return targetId;
-}
 
 export function registerEventRoutes(app, { store, measureStore, requireSession }) {
   app.get("/api/timeline-events", requireSession, async (req, res) => {
