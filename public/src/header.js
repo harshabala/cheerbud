@@ -94,6 +94,56 @@ export function closeModal(overlay) {
   setTimeout(remove, 260);
 }
 
+export function showDestructiveConfirmModal({ title, message, confirmText = 'Delete', onConfirm }) {
+  const existing = document.querySelector('.modal-overlay');
+  if (existing) existing.remove();
+
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.innerHTML = `
+    <div class="modal-card" role="dialog" aria-modal="true" style="padding:24px;width:min(400px,90%);text-align:center;">
+      <div style="width:48px;height:48px;border-radius:50%;background:var(--danger-tint);color:var(--danger);display:flex;align-items:center;justify-content:center;margin:0 auto 14px auto;font-size:1.4rem;font-weight:700;">!</div>
+      <h3 style="font-family:'Instrument Serif',serif;color:var(--primary);margin-bottom:8px;">${title}</h3>
+      <p class="small-text" style="color:var(--muted);margin-bottom:20px;line-height:1.5;">${message}</p>
+      <div style="display:flex;gap:8px;">
+        <button type="button" id="confirmCancelBtn" class="btn-secondary" style="flex:1;">Cancel</button>
+        <button type="button" id="confirmDestructiveBtn" class="btn-danger" style="flex:1;">${confirmText}</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+  revealModal(overlay);
+
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) closeModal(overlay);
+  });
+
+  const cancelBtn = document.getElementById('confirmCancelBtn');
+  const confirmBtn = document.getElementById('confirmDestructiveBtn');
+
+  cancelBtn?.addEventListener('click', () => closeModal(overlay));
+  cancelBtn?.focus();
+
+  confirmBtn?.addEventListener('click', async () => {
+    confirmBtn.disabled = true;
+    confirmBtn.textContent = 'Deleting...';
+    try {
+      await onConfirm();
+      closeModal(overlay);
+    } catch (err) {
+      confirmBtn.disabled = false;
+      confirmBtn.textContent = confirmText;
+      if (typeof window.showToast === 'function') {
+        window.showToast(err.message || 'Operation failed', 'error');
+      }
+    }
+  });
+}
+
+if (typeof window !== 'undefined') {
+  window.showDestructiveConfirmModal = showDestructiveConfirmModal;
+}
+
 export function initHeaderEvents() {
   const dropdownBtn = document.getElementById('userDropdownBtn');
   const dropdownMenu = document.getElementById('userDropdownMenu');
@@ -373,20 +423,25 @@ function createUserListItem(user) {
     deleteBtn.type = 'button';
     deleteBtn.dataset.deleteUser = user?.id ?? '';
     deleteBtn.textContent = 'Delete';
-    deleteBtn.addEventListener('click', async () => {
+    deleteBtn.addEventListener('click', () => {
       const userId = deleteBtn.dataset.deleteUser;
-      if (!confirm('Delete this user and all their data?')) return;
-
-      try {
-        await fetch(`/api/users/${encodeURIComponent(userId)}`, {
-          method: 'DELETE',
-          headers: { 'x-session-id': localStorage.getItem('sessionId') || '' }
-        });
-        await loadUsersPanel();
-        if (typeof window.showToast === 'function') window.showToast('User deleted');
-      } catch (err) {
-        if (typeof window.showToast === 'function') window.showToast('Delete failed', 'error');
-      }
+      showDestructiveConfirmModal({
+        title: 'Delete User Account',
+        message: 'Are you sure you want to delete this user and all their health records? This action cannot be undone.',
+        confirmText: 'Delete User',
+        onConfirm: async () => {
+          const res = await fetch(`/api/users/${encodeURIComponent(userId)}`, {
+            method: 'DELETE',
+            headers: { 'x-session-id': localStorage.getItem('sessionId') || '' }
+          });
+          if (!res.ok) {
+            const data = await res.json().catch(() => ({}));
+            throw new Error(data.error || 'Delete failed');
+          }
+          await loadUsersPanel();
+          if (typeof window.showToast === 'function') window.showToast('User deleted');
+        }
+      });
     });
     actions.appendChild(deleteBtn);
   }

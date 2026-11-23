@@ -110,7 +110,7 @@ export function renderReadingsTable(doc, readings = []) {
   return table;
 }
 
-export function renderReports(doc, container, reports = [], { onOpenReport } = {}) {
+export function renderReports(doc, container, reports = [], { onOpenReport, onDeleteReport } = {}) {
   if (!container) return;
   container.replaceChildren();
 
@@ -158,6 +158,19 @@ export function renderReports(doc, container, reports = [], { onOpenReport } = {
         });
       }
       actions.appendChild(link);
+    }
+
+    if (onDeleteReport && report.id) {
+      const deleteBtn = h(doc, "button", {
+        type: "button",
+        class: "btn-link report-delete-link",
+        style: "color:var(--danger);margin-left:8px;"
+      }, "Delete");
+      deleteBtn.addEventListener("click", (e) => {
+        e?.preventDefault?.();
+        onDeleteReport(report);
+      });
+      actions.appendChild(deleteBtn);
     }
 
     headerRow.appendChild(info);

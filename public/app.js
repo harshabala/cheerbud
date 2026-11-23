@@ -395,7 +395,26 @@ async function showDashboard() {
   renderTrend(data.trend);
   try {
     const reportsView = await import("./src/reportsView.js");
-    reportsView.renderReports(document, reportNode, data.reports, { onOpenReport: openReportFile });
+    reportsView.renderReports(document, reportNode, data.reports, {
+      onOpenReport: openReportFile,
+      onDeleteReport: (report) => {
+        const deleteAction = async () => {
+          await api(`/api/reports/${encodeURIComponent(report.id)}`, { method: "DELETE" });
+          await showDashboard();
+          showToast("Report deleted");
+        };
+        if (typeof window.showDestructiveConfirmModal === "function") {
+          window.showDestructiveConfirmModal({
+            title: "Delete Medical Report",
+            message: `Are you sure you want to delete "${report.originalName || "this report"}"? This permanently removes the document and its extracted metrics.`,
+            confirmText: "Delete Report",
+            onConfirm: deleteAction
+          });
+        } else if (confirm(`Delete report "${report.originalName || "this report"}"?`)) {
+          void deleteAction();
+        }
+      }
+    });
   } catch {
     renderReports(data.reports);
   }
@@ -568,9 +587,8 @@ async function renderFamilyProfilesList() {
       delBtn.style.padding = "2px 8px";
       delBtn.style.fontSize = "0.75rem";
       delBtn.textContent = "Delete";
-      delBtn.addEventListener("click", async () => {
-        if (!confirm(`Delete profile for ${p.name}? This will remove their records.`)) return;
-        try {
+      delBtn.addEventListener("click", () => {
+        const deleteProfile = async () => {
           await api(`/api/profiles/${encodeURIComponent(p.id)}`, { method: "DELETE" });
           if (auth.activeProfileId === p.id) {
             auth.activeProfileId = auth.userId;
@@ -580,8 +598,17 @@ async function renderFamilyProfilesList() {
           await refreshProfiles();
           await showDashboard();
           showToast(`Deleted ${p.name}`);
-        } catch (err) {
-          showToast(err.message, "error");
+        };
+
+        if (typeof window.showDestructiveConfirmModal === "function") {
+          window.showDestructiveConfirmModal({
+            title: "Delete Family Profile",
+            message: `Delete profile for ${p.name}? This will remove their records. This action cannot be undone.`,
+            confirmText: "Delete Profile",
+            onConfirm: deleteProfile
+          });
+        } else if (confirm(`Delete profile for ${p.name}? This will remove their records.`)) {
+          void deleteProfile();
         }
       });
 

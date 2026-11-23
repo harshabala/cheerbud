@@ -159,4 +159,26 @@ describe("renderReports", () => {
     links[0].click();
     expect(onOpenReport).toHaveBeenCalledWith("/uploads/user-1/rep-1.pdf");
   });
+
+  test("renders delete action and invokes onDeleteReport when provided", () => {
+    const doc = createFakeDocument();
+    const container = doc.createElement("ul");
+    const onDeleteReport = vi.fn();
+
+    const reports = [
+      {
+        id: "rep-2",
+        originalName: "Blood_Test.pdf",
+        uploadedAt: "2026-11-20T10:00:00Z",
+        size: 8000
+      }
+    ];
+
+    renderReports(doc, container, reports, { onDeleteReport });
+    const buttons = byTag(container, "button");
+    const deleteBtn = buttons.find((b) => b.textContent === "Delete");
+    expect(deleteBtn).toBeDefined();
+    deleteBtn.click();
+    expect(onDeleteReport).toHaveBeenCalledWith(reports[0]);
+  });
 });

@@ -157,3 +157,15 @@ Verified:
 - `npm test`: 27 test files passed, 314 tests passed.
 - `npm run lint`: clean (0 errors, 0 warnings).
 Commits: fix(impeccable): accessible modal dialogs with focus trap and escape dismiss
+
+## 2026-11-23 (Follow-up), Antigravity (Gemini 3.8 Flash)
+Workstream: Impeccable Audit Fixes
+Finding: Tier 1 - Destructive Deletion Confirmation Modals (public/src/header.js:326, public/src/reportsView.js:84, public/app.js)
+Done:
+- Replaced synchronous `confirm()` browser dialogs with accessible 2-step destructive confirmation modals (`showDestructiveConfirmModal`) for account deletion and family profile deletion.
+- Added `onDeleteReport` support in `public/src/reportsView.js` with destructive confirmation modal in `public/app.js` for report deletion.
+- Added unit test in `tests/frontend/reportsView.test.js` validating report deletion triggering.
+Verified:
+- `npm test`: 27 test files passed, 315 tests passed.
+- `npm run lint`: clean (0 errors, 0 warnings).
+Commits: fix(impeccable): 2-step destructive confirmation modals for account and report deletion
