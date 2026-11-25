@@ -39,7 +39,7 @@
             <button class="pin-btn" data-digit="9">9</button>
             <button class="pin-btn pin-btn-clear" data-action="clear">C</button>
             <button class="pin-btn" data-digit="0">0</button>
-            <button class="pin-btn pin-btn-backspace" data-action="backspace">⌫</button>
+            <button class="pin-btn pin-btn-backspace" data-action="backspace" aria-label="Backspace">⌫</button>
           </div>
         </div>
         
@@ -231,7 +231,7 @@
             <button class="btn-primary" type="submit">Sync Apple Health</button>
           </form>
 
-          <div id="integrationStatus" class="small-text"></div>
+          <div id="integrationStatus" class="small-text" aria-live="polite"></div>
         </div>
 
         <div>
@@ -259,7 +259,7 @@
               </label>
               <button class="btn-secondary" type="submit" id="bulkImportBtn">Import Folder</button>
             </form>
-            <div id="bulkImportStatus" class="small-text" style="margin-top: 8px;"></div>
+            <div id="bulkImportStatus" class="small-text" style="margin-top: 8px;" aria-live="polite"></div>
           </div>
         </div>
       </section>
@@ -283,7 +283,7 @@
           <div id="insightsEmpty" class="insights-state insights-empty is-active">
             <p class="small-text">No insights generated yet. Click "Generate Insights" to get AI-powered health analysis.</p>
           </div>
-          <div id="insightsLoading" class="insights-state insights-loading">
+          <div id="insightsLoading" class="insights-state insights-loading" aria-live="polite">
             <div class="spinner-large"></div>
             <p class="small-text">Generating insights...</p>
           </div>
@@ -295,7 +295,7 @@
       </section>
     </main>
 
-    <div id="toast" class="toast hidden"></div>
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
     <script src="/app.js" defer></script>
   </body>
 </html>

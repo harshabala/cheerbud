@@ -542,7 +542,7 @@ async function showAiSettingsModal() {
       </div>
 
       <div style="margin-bottom:14px;">
-        <label style="font-size:0.85rem;color:var(--muted);display:block;margin-bottom:6px;">AI Provider</label>
+        <label for="aiProviderSelect" style="font-size:0.85rem;color:var(--muted);display:block;margin-bottom:6px;">AI Provider</label>
         <select id="aiProviderSelect" style="width:100%;background:var(--bg);color:var(--text);border:1px solid var(--border-strong);border-radius:10px;padding:10px;font-size:0.9rem;">
           <option value="openai">OpenAI (GPT-4o Mini)</option>
           <option value="gemini">Google Gemini (2.0 Flash)</option>
@@ -550,7 +550,7 @@ async function showAiSettingsModal() {
       </div>
 
       <div id="apiKeySection" style="margin-bottom:14px;">
-        <label style="font-size:0.85rem;color:var(--muted);display:block;margin-bottom:6px;">
+        <label for="aiApiKeyInput" style="font-size:0.85rem;color:var(--muted);display:block;margin-bottom:6px;">
           API Key (optional)
           <span class="small-text" style="display:block;color:var(--accent);">Use your own key for more requests</span>
         </label>

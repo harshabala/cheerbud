@@ -24,6 +24,7 @@ export function initInsightsEvents() {
     const textEl = document.getElementById("insightsText");
     const metaEl = document.getElementById("insightsMeta");
 
+    generateBtn.disabled = true;
     showInsightState("loading");
 
     try {
@@ -36,6 +37,8 @@ export function initInsightsEvents() {
       setEmptyInsightsMessage("Could not generate insights right now. Check AI Settings and try again.");
       showInsightState("empty");
       window.showToast(err.message, "error");
+    } finally {
+      generateBtn.disabled = false;
     }
   });
 }

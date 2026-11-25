@@ -213,3 +213,14 @@ Verified:
 - `npm test`: 27 test files passed, 315 tests passed.
 - `npm run lint`: clean (0 errors, 0 warnings).
 Commits: fix(impeccable): add username string truncation and clarify account pins label
+
+## 2026-11-25, Antigravity (Gemini)
+Workstream: UI/UX Pro Max Audit Remediation
+Done:
+- `public/index.html`: added `aria-label="Backspace"` to PIN backspace button and `aria-live="polite"` (plus `role="status"` on `#toast`) to `#integrationStatus`, `#bulkImportStatus`, `#insightsLoading`, and `#toast`.
+- `public/src/header.js`: associated `<label for="aiProviderSelect">` and `<label for="aiApiKeyInput">` with their form controls.
+- `public/src/trends.js`: replaced emoji category badges with inline SVG icons + text labels (`Med`, `Supp`, `Event`).
+- `public/styles.css`: added `:disabled` styling (`opacity: 0.55`, `cursor: not-allowed`) for `.btn-primary`, `.btn-secondary`, and `.btn-danger`.
+- `public/src/insights.js`: disabled `#generateInsightsBtn` during async `/api/insights/generate` requests and restored it in `finally`.
+Verified:
+- `npm test`: 27 test files passed, 315 tests passed.

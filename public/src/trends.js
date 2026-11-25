@@ -15,6 +15,48 @@ function h(doc, tag, props = {}, ...children) {
   return node;
 }
 
+function createCategoryIcon(doc, category) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = doc.createElementNS(ns, "svg");
+  svg.setAttribute("width", "14");
+  svg.setAttribute("height", "14");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "2");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  svg.setAttribute("aria-hidden", "true");
+  svg.style.verticalAlign = "-2px";
+  svg.style.marginRight = "4px";
+
+  const addPath = (d) => {
+    const p = doc.createElementNS(ns, "path");
+    p.setAttribute("d", d);
+    svg.appendChild(p);
+  };
+
+  if (category === "medication") {
+    addPath("m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z");
+    addPath("m8.5 8.5 7 7");
+  } else if (category === "supplement") {
+    addPath("M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z");
+    addPath("M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12");
+  } else {
+    const rect = doc.createElementNS(ns, "rect");
+    rect.setAttribute("width", "18");
+    rect.setAttribute("height", "18");
+    rect.setAttribute("x", "3");
+    rect.setAttribute("y", "4");
+    rect.setAttribute("rx", "2");
+    svg.appendChild(rect);
+    addPath("M16 2v4");
+    addPath("M8 2v4");
+    addPath("M3 10h18");
+  }
+  return svg;
+}
+
 const withUnit = (value, unit) => `${formatNumber(value)}${unit ? ` ${unit}` : ""}`;
 
 export function describeChange(item) {
@@ -105,11 +147,11 @@ export function renderSeries(doc, container, series, { onAddEvent, onDeleteEvent
     evList.appendChild(h(doc, "li", { class: "small-text" }, "No medicines or life events logged yet for this timeline."));
   } else {
     for (const ev of events) {
-      const badge = ev.category === "medication" ? "💊 Med" : ev.category === "supplement" ? "🌿 Supp" : "🗓️ Event";
+      const label = ev.category === "medication" ? "Med" : ev.category === "supplement" ? "Supp" : "Event";
       const dateStr = ev.startDate + (ev.endDate ? ` to ${ev.endDate}` : " (ongoing)");
       const li = h(doc, "li", { class: "timeline-event-item", style: "display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border:1px solid var(--border);border-radius:8px;font-size:0.85rem;" },
         h(doc, "span", {},
-          h(doc, "strong", {}, `${badge}: ${ev.name}`),
+          h(doc, "strong", {}, createCategoryIcon(doc, ev.category), `${label}: ${ev.name}`),
           ev.details ? h(doc, "span", { style: "color:var(--text-secondary);margin-left:6px;" }, `(${ev.details})`) : "",
           h(doc, "span", { style: "color:var(--muted);margin-left:8px;" }, dateStr)
         )
