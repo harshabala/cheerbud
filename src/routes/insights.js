@@ -1,6 +1,6 @@
 import { generateAndStoreInsights } from "../services/llmService.js";
 
-const AI_PROVIDERS = ["openai", "gemini"];
+const AI_PROVIDERS = ["openai", "gemini", "local"];
 
 // API keys are write-only from the client's point of view.
 function publicAiSettings(settings) {
@@ -40,10 +40,11 @@ export function registerInsightRoutes(app, { store, rateLimiters, requireRateLim
     }
 
     const userData = await store.getUserData(req.userId);
+    const isLocal = aiSettings.provider === "local";
     const isGemini = aiSettings.provider === "gemini";
     const apiKey = aiSettings.apiKey || (isGemini ? process.env.GEMINI_API_KEY : process.env.OPENAI_API_KEY);
 
-    if (!apiKey) {
+    if (!isLocal && !apiKey) {
       const providerName = isGemini ? "Gemini" : "OpenAI";
       return res.status(400).json({
         error: `No ${providerName} API key configured. Add ${providerName.toUpperCase()}_API_KEY env var or enter your key in Settings.`
