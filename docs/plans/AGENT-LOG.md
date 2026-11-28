@@ -224,3 +224,29 @@ Done:
 - `public/src/insights.js`: disabled `#generateInsightsBtn` during async `/api/insights/generate` requests and restored it in `finally`.
 Verified:
 - `npm test`: 27 test files passed, 315 tests passed.
+
+
+## 2026-11-29, Antigravity (ns-cheerbud)
+Workstream: 6 (Insights that cite) & Owner Review Pack
+Strict baseline score: 5/10 (catalogue: 1; extraction at 95% with 0 silently wrong: 2; database migration: 1; "what changed" first screen: 1; remaining 5 points at 0).
+Done:
+- Created `tests/fixtures/syntheticInsightCases.js` with 20 synthetic insight cases grounded in `tests/fixtures/syntheticLabReports.js` (covering all 10 panels, multi-page citations, and cross-report comparisons, with non-diagnostic descriptive copy).
+- Created `src/services/insightCitationService.js` (`validateInsightCitation`, `scoreInsightCases`) to verify every insight cites a valid source report, matching date, measure, and exact value in both `citations` and claim text, and to reject diagnostic or treatment-advice language.
+- Added `tests/services/insightCitations.test.js` (written failing first, then passing 6/6 tests including the 20-case eval scoring `20/20`, negative citation checks, non-diagnostic checks, and prompt verification).
+- Updated `src/services/llmService.js` and `src/routes/insights.js` so `buildInsightsPrompt` includes extracted `report.analysis.readings` with report/date/value/page and requires citations without diagnosing, and added `"local"` provider support (`OLLAMA_URL` / `http://127.0.0.1:11434/api/chat`) so nothing has to leave the Mac.
+- Created `docs/plans/import-my-reports-checklist.md` (15-minute owner review pack for bulk-importing real reports, checking extraction/trends, joining Apple Health daily data, and signing off scenarios 1-3).
+- Checked `docs/plans/2026-11-13-north-star.md` Scoring: no other scoring items are earnable without the owner's real reports, daily data/Google Fit decision, or feel review.
+Verified:
+- Pre-fix TDD check: `npx vitest run tests/services/insightCitations.test.js` failed as expected (`Cannot find module '../../src/services/insightCitationService.js'`).
+- Post-fix `npx vitest run tests/services/insightCitations.test.js`: 1 test file passed, 6 tests passed (`scoreInsightCases` 20/20, score `1`).
+- `npm test && npm run lint`: `Test Files  28 passed (28)`, `Tests  321 passed (321)` in 23.43s; `eslint .` exited 0 (clean).
+Commits: fbf46ae (plus this log append)
+Not verified:
+- Narada MCP (`log_progress`): no `narada` MCP tool was available in this session's toolset.
+- Real lab reports, real daily data, and live Ollama/LLM run (needs owner's files/environment).
+Needs the owner:
+- 10+ real lab reports imported via `docs/plans/import-my-reports-checklist.md` (for repeated-test trends: 2 pts).
+- 1 month of Apple Health daily data + 2+ reports on one timeline and Google Fit replacement decision (for daily + lab data together: 1 pt).
+- Feel review of scenarios 1-3 (1 pt).
+- PIN pepper decision and desktop app signing.
+Plan score: 5/10 -> 6/10 (earned "insights that cite": 1 pt; catalogue: 1, extraction: 2, database migration: 1, "what changed" first screen: 1, insights that cite: 1).
