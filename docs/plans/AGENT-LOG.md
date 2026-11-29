@@ -250,3 +250,19 @@ Needs the owner:
 - Feel review of scenarios 1-3 (1 pt).
 - PIN pepper decision and desktop app signing.
 Plan score: 5/10 -> 6/10 (earned "insights that cite": 1 pt; catalogue: 1, extraction: 2, database migration: 1, "what changed" first screen: 1, insights that cite: 1).
+
+
+## 2026-11-29, Antigravity (ds-cheerbud)
+Workstream: Narada 3d / Task A1 — Design Tokens, Motion Spec & OpenPencil `.fig`
+Done:
+- Copied `design/tools/extract_css_tokens.py` from `subsume` and ran `python3 -I design/tools/extract_css_tokens.py . public/styles.css public` to generate `design/tokens.json` (30 tokens: 16 color, 3 cubicBezier, 2 fontFamily, 3 duration, 3 dimension, 3 shadow; 1 mode) and `design/motion.json` (6 motion tokens, 5 `@keyframes`: `dot-pop`, `rise`, `shake`, `spin`, `toast-highlight`, and 1 `prefers-reduced-motion` block at `public/styles.css:1507`).
+- Created `design/README.md` documenting regeneration and design artifacts.
+- Built `design/cheerbud.fig` via `openpencil` CLI 0.17.0 with 4 pages (`Tokens`, `Motion`, `States`, `Screens`), 30 bound variables (`Light` mode), 8 text styles, and 3 effect styles.
+- Exported screenshots of all 4 pages:
+  - `design/screenshots/tokens.png` (208.4 KB)
+  - `design/screenshots/motion.png` (258.2 KB)
+  - `design/screenshots/states.png` (157.0 KB)
+  - `design/screenshots/screens.png` (193.7 KB)
+Verified:
+- `openpencil lint design/cheerbud.fig --preset strict`: exited 0 (`Lint issues: 0 errors, 39 warnings, 0 info`).
+- `npm test && npm run lint`: `Test Files  28 passed (28)`, `Tests  321 passed (321)`; `eslint .` exited 0.
