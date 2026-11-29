@@ -1,0 +1,105 @@
+{
+  "$description": "Motion tokens, every @keyframes (with steps and source) and reduced-motion handling.",
+  "keyframes": {
+    "dot-pop": [
+      {
+        "source": "public/styles.css:810",
+        "steps": {
+          "0%": "transform: scale(1);",
+          "100%": "transform: scale(1);",
+          "50%": "transform: scale(1.35);"
+        }
+      }
+    ],
+    "rise": [
+      {
+        "source": "public/styles.css:545",
+        "steps": {
+          "from": "opacity: 0; transform: translateY(10px);",
+          "to": "opacity: 1; transform: translateY(0);"
+        }
+      }
+    ],
+    "shake": [
+      {
+        "source": "public/styles.css:822",
+        "steps": {
+          "0%, 100%": "transform: translateX(0);",
+          "20%, 60%": "transform: translateX(-5px);",
+          "40%, 80%": "transform: translateX(5px);"
+        }
+      }
+    ],
+    "spin": [
+      {
+        "source": "public/styles.css:556",
+        "steps": {
+          "to": "transform: rotate(360deg);"
+        }
+      }
+    ],
+    "toast-highlight": [
+      {
+        "source": "public/styles.css:531",
+        "steps": {
+          "0%": "box-shadow: var(--shadow-lg), 0 0 0 0 rgba(74, 140, 90, 0);",
+          "100%": "box-shadow: var(--shadow-lg), 0 0 0 0 rgba(74, 140, 90, 0);",
+          "30%": "box-shadow: var(--shadow-lg), 0 0 16px 2px rgba(74, 140, 90, 0.12);"
+        }
+      }
+    ]
+  },
+  "motion_tokens": {
+    "--ease-productive": {
+      "$extensions": {
+        "modes": {}
+      },
+      "$type": "cubicBezier",
+      "$value": "cubic-bezier(0.22, 1, 0.36, 1)",
+      "source": "public/styles.css:35"
+    },
+    "--ease-spring": {
+      "$extensions": {
+        "modes": {}
+      },
+      "$type": "cubicBezier",
+      "$value": "cubic-bezier(0.16, 1, 0.3, 1)",
+      "source": "public/styles.css:37"
+    },
+    "--ease-subtle": {
+      "$extensions": {
+        "modes": {}
+      },
+      "$type": "cubicBezier",
+      "$value": "cubic-bezier(0.32, 0.72, 0, 1)",
+      "source": "public/styles.css:36"
+    },
+    "--motion-fast": {
+      "$extensions": {
+        "modes": {}
+      },
+      "$type": "duration",
+      "$value": "180ms",
+      "source": "public/styles.css:38"
+    },
+    "--motion-medium": {
+      "$extensions": {
+        "modes": {}
+      },
+      "$type": "duration",
+      "$value": "260ms",
+      "source": "public/styles.css:39"
+    },
+    "--motion-slow": {
+      "$extensions": {
+        "modes": {}
+      },
+      "$type": "duration",
+      "$value": "360ms",
+      "source": "public/styles.css:40"
+    }
+  },
+  "reduced_motion_sources": [
+    "public/styles.css:1507"
+  ]
+}
