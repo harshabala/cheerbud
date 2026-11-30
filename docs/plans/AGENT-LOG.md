@@ -276,3 +276,19 @@ Done:
 Verified:
 - `openpencil lint design/cheerbud.fig --preset strict`: exited 0 (`Lint issues: 0 errors, 54 warnings, 0 info`).
 - No product code modified.
+
+## 2026-11-30, Antigravity (ds-cheerbud-a4)
+Workstream: Narada 3d / Task A4 — Design Review & Proposals (`design/2026-11-30`)
+Done:
+- Audited `design/cheerbud.fig`, `design/tokens.json`, `design/motion.json`, and `public/` using `unslop` (9-pass order), `impeccable`, `design-motion-principles`, and `fixing-accessibility`.
+- Wrote `design/CHANGES.md` with 10 prioritized design proposals (WCAG AA contrast for `--accent`, `--success`, `--danger`; 4px-grid `--radius-sm: 8px`; `toast-highlight`, `rise`, `shake`, `dot-pop` motion restraint & token alignment; sentence-case metric labels + `tabular-nums`; onboarding/empty-state copy cleanup; trend chart bar radius/transform + menu icon).
+- Updated `design/cheerbud.fig` variables, tokens, motion poses, states, and screens to visualize all 10 proposals.
+- Re-exported updated screenshots:
+  - `design/screenshots/tokens.png`
+  - `design/screenshots/motion.png`
+  - `design/screenshots/states.png`
+  - `design/screenshots/screens.png`
+Verified:
+- `openpencil lint design/cheerbud.fig --preset strict`: exited 0 (`Lint issues: 0 errors, 58 warnings, 0 info`).
+- No product code modified.
+Waiting for the owner to run /egm:egm-drift-report .
