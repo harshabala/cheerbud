@@ -304,3 +304,13 @@ Done:
 Verified:
 - No product code (`public/`, `src/`, `server.js`) modified.
 - Committed and pushed on branch `design/2026-11-30`.
+
+## 2026-11-30, Antigravity (Strict Lint Triage — `design/2026-11-30`)
+Workstream: Design Spec — Strict Lint Triage (`design/2026-11-30`)
+Done:
+- Ran `openpencil lint design/cheerbud.fig --preset strict --json`: `0 errors, 58 warnings, 0 info`.
+- Confirmed top 3 warning rules and counts:
+  1. `no-detached-instances`: `17` (`States`: 11, `Screens`: 6)
+  2. `no-deeply-nested`: `16` (`Motion`: 4 on `toast-highlight` poses; `Screens`: 12 on `Login PIN Numpad` keys)
+  3. `pixel-perfect`: `9` (`Screens`: 9 — subpixel `x` offsets on centered text labels in numpad keys, footer, and trend chart bar labels)
+- Assessment: None of the top 3 warning rules hide a real A4 problem. `no-detached-instances` is a heuristic on plain frames in a `.fig` without master component instances; `no-deeply-nested` is 7 levels vs max 6 from page/sheet/row/key hierarchy; `pixel-perfect` reflects centered text layers inside integer-width containers. No `.fig` or product code changes made.
