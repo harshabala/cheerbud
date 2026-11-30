@@ -6,7 +6,8 @@ Generated from code for Narada workstream 3d. These files are generated from `pu
 - `motion.json`: the duration (`--motion-fast`, `--motion-medium`, `--motion-slow`) and easing (`--ease-productive`, `--ease-subtle`, `--ease-spring`) tokens, every `@keyframes` in `public/` (`dot-pop`, `rise`, `shake`, `spin`, `toast-highlight`) with steps and source, and the `prefers-reduced-motion` block (`public/styles.css:1507`).
 - `tools/extract_css_tokens.py`: the reference extractor copied from `subsume`.
 - `cheerbud.fig`: OpenPencil design document with `Tokens`, `Motion`, `States`, and `Screens` pages.
-- `screenshots/`: PNG exports of each page of `cheerbud.fig`.
+- `CHANGES.md`: A4 design review proposals (proposals only; not applied to product code).
+- `screenshots/`: PNG exports of each page of `cheerbud.fig` (`tokens.png`, `motion.png`, `motion-before.png`, `states.png`, `screens.png`).
 
 Regenerate `tokens.json` and `motion.json`:
 

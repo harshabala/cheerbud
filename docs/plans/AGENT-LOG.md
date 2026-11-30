@@ -292,3 +292,15 @@ Verified:
 - `openpencil lint design/cheerbud.fig --preset strict`: exited 0 (`Lint issues: 0 errors, 58 warnings, 0 info`).
 - No product code modified.
 Waiting for the owner to run /egm:egm-drift-report .
+
+
+## 2026-11-30, Antigravity (ds-cheerbud-a5)
+Workstream: Narada 3d / Task A5 — EGM Drift Report & Design Doc Alignment (`design/2026-11-30`)
+Done:
+- Audited all design documents (`DESIGN.md` [missing], `README.md`, `design/README.md`, `design/CHANGES.md`, `docs/superpowers/specs/2026-03-30-multi-user-design.md`) against live code (`public/styles.css`, `public/index.html`, `design/tokens.json`, `design/motion.json`, `src/routes/`, `src/store/`).
+- Saved drift report to `docs/reviews/egm/2026-11-30_DRIFT_REPORT.md` using the strict `egm-drift-report` format.
+- Created proposed `DESIGN.md` on `design/2026-11-30` generated from `design/tokens.json` and `design/motion.json` (Verdant Journal theme: 30 tokens, 6 motion tokens, 5 `@keyframes`, `prefers-reduced-motion` contract).
+- Updated `design/README.md` to include `CHANGES.md` and `screenshots/motion-before.png`.
+Verified:
+- No product code (`public/`, `src/`, `server.js`) modified.
+- Committed and pushed on branch `design/2026-11-30`.
