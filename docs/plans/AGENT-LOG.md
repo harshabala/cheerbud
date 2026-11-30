@@ -266,3 +266,13 @@ Done:
 Verified:
 - `openpencil lint design/cheerbud.fig --preset strict`: exited 0 (`Lint issues: 0 errors, 39 warnings, 0 info`).
 - `npm test && npm run lint`: `Test Files  28 passed (28)`, `Tests  321 passed (321)`; `eslint .` exited 0.
+
+## 2026-11-30, Antigravity (ds-cheerbud-a3)
+Workstream: Narada 3d / Task A3 — Make Motion Page Poses Real
+Done:
+- Preserved before-state screenshot at `design/screenshots/motion-before.png`.
+- Updated the **Motion** page in `design/cheerbud.fig` for all 5 `@keyframes` in `design/motion.json` (`dot-pop`, `rise`, `shake`, `spin`, `toast-highlight`) so each keyframe renders 4 poses (`Start (0%)`, `Middle (50%)` or `50% (interpolated)` where no 50% step exists, `End (100%)`, and `reduced-motion`) with real `opacity`, `x`/`y` translation, `scale`, rotation indicator, and `DROP_SHADOW` glow/shadow values, plus accurate durations and easings from `public/styles.css` and `@media (prefers-reduced-motion: reduce)` (`public/styles.css:1507`).
+- Re-exported `design/screenshots/motion.png` (280.5 KB) and visually verified all 5 keyframes' 4 poses.
+Verified:
+- `openpencil lint design/cheerbud.fig --preset strict`: exited 0 (`Lint issues: 0 errors, 54 warnings, 0 info`).
+- No product code modified.
