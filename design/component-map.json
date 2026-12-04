@@ -1,0 +1,431 @@
+{
+  "components": [
+    {
+      "id": "1351986433:38",
+      "name": "Button",
+      "source": "public/styles.css:297-345,889-915,1188-1203",
+      "variants": [
+        {
+          "id": "1351986433:24",
+          "name": "Variant=Primary, State=Default"
+        },
+        {
+          "id": "1351986433:26",
+          "name": "Variant=Primary, State=Hover"
+        },
+        {
+          "id": "1351986433:28",
+          "name": "Variant=Primary, State=Disabled"
+        },
+        {
+          "id": "1351986433:30",
+          "name": "Variant=Primary, State=Loading"
+        },
+        {
+          "id": "1351986433:32",
+          "name": "Variant=Secondary, State=Default"
+        },
+        {
+          "id": "1351986433:34",
+          "name": "Variant=Danger, State=Default"
+        },
+        {
+          "id": "1351986433:36",
+          "name": "Variant=Link, State=Default"
+        }
+      ]
+    },
+    {
+      "id": "1351986433:49",
+      "name": "PIN Pad Key",
+      "source": "public/index.html:30-43,public/styles.css:836-880",
+      "variants": [
+        {
+          "id": "1351986433:39",
+          "name": "Variant=Digit, State=Default"
+        },
+        {
+          "id": "1351986433:41",
+          "name": "Variant=Digit, State=Hover"
+        },
+        {
+          "id": "1351986433:43",
+          "name": "Variant=Digit, State=Pressed"
+        },
+        {
+          "id": "1351986433:45",
+          "name": "Variant=Clear, State=Default"
+        },
+        {
+          "id": "1351986433:47",
+          "name": "Variant=Backspace, State=Default"
+        }
+      ]
+    },
+    {
+      "id": "1351986433:56",
+      "name": "PIN Dot",
+      "source": "public/index.html:22-29,public/styles.css:792-827",
+      "variants": [
+        {
+          "id": "1351986433:50",
+          "name": "State=Empty"
+        },
+        {
+          "id": "1351986433:52",
+          "name": "State=Filled"
+        },
+        {
+          "id": "1351986433:54",
+          "name": "State=Error"
+        }
+      ]
+    },
+    {
+      "id": "1351986433:65",
+      "name": "Text Input",
+      "source": "public/index.html:57,81,216,247,public/styles.css:244-295",
+      "variants": [
+        {
+          "id": "1351986433:57",
+          "name": "Variant=Text, State=Default"
+        },
+        {
+          "id": "1351986433:59",
+          "name": "Variant=Text, State=Focus"
+        },
+        {
+          "id": "1351986433:61",
+          "name": "Variant=Password, State=Filled"
+        },
+        {
+          "id": "1351986433:63",
+          "name": "Variant=Textarea, State=Default"
+        }
+      ]
+    },
+    {
+      "id": "1351986433:72",
+      "name": "Select Dropdown",
+      "source": "public/index.html:106,191,public/src/header.js:546",
+      "variants": [
+        {
+          "id": "1351986433:66",
+          "name": "Variant=Profile Switcher, State=Default"
+        },
+        {
+          "id": "1351986433:68",
+          "name": "Variant=Measure Picker, State=Default"
+        },
+        {
+          "id": "1351986433:70",
+          "name": "Variant=Form Select, State=Default"
+        }
+      ]
+    },
+    {
+      "id": "1351986433:79",
+      "name": "Toggle Switch",
+      "source": "public/src/header.js:538-541,648-651,public/styles.css:1300-1339",
+      "variants": [
+        {
+          "id": "1351986433:73",
+          "name": "State=Off"
+        },
+        {
+          "id": "1351986433:75",
+          "name": "State=On"
+        },
+        {
+          "id": "1351986433:77",
+          "name": "State=Disabled"
+        }
+      ]
+    },
+    {
+      "id": "1351986433:90",
+      "name": "Status Badge",
+      "source": "public/src/reportsView.js:29-39,101,public/styles.css:443-468,1172",
+      "variants": [
+        {
+          "id": "1351986433:80",
+          "name": "Variant=In Range"
+        },
+        {
+          "id": "1351986433:82",
+          "name": "Variant=High"
+        },
+        {
+          "id": "1351986433:84",
+          "name": "Variant=Low"
+        },
+        {
+          "id": "1351986433:86",
+          "name": "Variant=Recorded"
+        },
+        {
+          "id": "1351986433:88",
+          "name": "Variant=Role"
+        }
+      ]
+    },
+    {
+      "id": "1351986433:95",
+      "name": "Metric Card",
+      "source": "public/app.js:154-173,public/styles.css:140-180",
+      "variants": [
+        {
+          "id": "1351986433:91",
+          "name": "State=Populated"
+        },
+        {
+          "id": "1351986433:93",
+          "name": "State=Empty"
+        }
+      ]
+    },
+    {
+      "id": "1351986433:100",
+      "name": "Change Item Row",
+      "source": "public/src/trends.js:88-95,public/styles.css:1420-1470",
+      "variants": [
+        {
+          "id": "1351986433:96",
+          "name": "State=Default"
+        },
+        {
+          "id": "1351986433:98",
+          "name": "State=Out of Range"
+        }
+      ]
+    },
+    {
+      "id": "1351986433:105",
+      "name": "Trend Chart",
+      "source": "public/src/charts.js:131-180,public/src/trends.js:114",
+      "variants": [
+        {
+          "id": "1351986433:101",
+          "name": "State=With Range & Events"
+        },
+        {
+          "id": "1351986433:103",
+          "name": "State=Empty"
+        }
+      ]
+    },
+    {
+      "id": "1351986433:110",
+      "name": "Activity Bar Chart",
+      "source": "public/app.js:186-210,public/styles.css:350-405",
+      "variants": [
+        {
+          "id": "1351986433:106",
+          "name": "State=Populated"
+        },
+        {
+          "id": "1351986433:108",
+          "name": "State=Empty"
+        }
+      ]
+    },
+    {
+      "id": "1351986433:115",
+      "name": "Provenance Table",
+      "source": "public/src/reportsView.js:72-111,public/src/trends.js:120-138",
+      "variants": [
+        {
+          "id": "1351986433:111",
+          "name": "Variant=Lab Readings"
+        },
+        {
+          "id": "1351986433:113",
+          "name": "Variant=Trend Provenance"
+        }
+      ]
+    },
+    {
+      "id": "1351986433:122",
+      "name": "Report List Item",
+      "source": "public/src/reportsView.js:122-192,public/styles.css:415-442",
+      "variants": [
+        {
+          "id": "1351986433:116",
+          "name": "State=Collapsed"
+        },
+        {
+          "id": "1351986433:118",
+          "name": "State=Expanded"
+        },
+        {
+          "id": "1351986433:120",
+          "name": "State=Empty"
+        }
+      ]
+    },
+    {
+      "id": "1351986433:129",
+      "name": "Timeline Event Row",
+      "source": "public/src/trends.js:149-165",
+      "variants": [
+        {
+          "id": "1351986433:123",
+          "name": "Category=Medication"
+        },
+        {
+          "id": "1351986433:125",
+          "name": "Category=Supplement"
+        },
+        {
+          "id": "1351986433:127",
+          "name": "Category=Life Event"
+        }
+      ]
+    },
+    {
+      "id": "1351986433:134",
+      "name": "Header Bar",
+      "source": "public/index.html:101-131,public/styles.css:971-1118",
+      "variants": [
+        {
+          "id": "1351986433:130",
+          "name": "State=Closed"
+        },
+        {
+          "id": "1351986433:132",
+          "name": "State=Menu Open"
+        }
+      ]
+    },
+    {
+      "id": "1351986433:143",
+      "name": "Banner Notice",
+      "source": "public/index.html:17,public/src/trends.js:79,public/src/header.js:527,639",
+      "variants": [
+        {
+          "id": "1351986433:135",
+          "name": "Variant=Synthetic Demo"
+        },
+        {
+          "id": "1351986433:137",
+          "name": "Variant=Error"
+        },
+        {
+          "id": "1351986433:139",
+          "name": "Variant=Privacy Info"
+        },
+        {
+          "id": "1351986433:141",
+          "name": "Variant=Warning"
+        }
+      ]
+    },
+    {
+      "id": "1351986433:148",
+      "name": "Toast Notification",
+      "source": "public/index.html:298,public/app.js:87-96,public/styles.css:470-528",
+      "variants": [
+        {
+          "id": "1351986433:144",
+          "name": "Variant=Success"
+        },
+        {
+          "id": "1351986433:146",
+          "name": "Variant=Error"
+        }
+      ]
+    },
+    {
+      "id": "1351986433:153",
+      "name": "Modal Dialog Card",
+      "source": "public/src/header.js:107,268,464,524,635,public/styles.css:1341-1386",
+      "variants": [
+        {
+          "id": "1351986433:149",
+          "name": "Variant=Form Modal"
+        },
+        {
+          "id": "1351986433:151",
+          "name": "Variant=Destructive Confirm"
+        }
+      ]
+    }
+  ],
+  "screens": [
+    {
+      "id": "1351986433:438",
+      "name": "Screen / Login PIN Lock",
+      "source": ""
+    },
+    {
+      "id": "1351986433:452",
+      "name": "Screen / Login User Select",
+      "source": ""
+    },
+    {
+      "id": "1351986433:462",
+      "name": "Screen / Login Add User",
+      "source": ""
+    },
+    {
+      "id": "1351986433:474",
+      "name": "Screen / Onboarding",
+      "source": ""
+    },
+    {
+      "id": "1351986433:486",
+      "name": "Screen / Main Health Dashboard",
+      "source": ""
+    },
+    {
+      "id": "1351986433:504",
+      "name": "Screen / Dashboard Empty",
+      "source": ""
+    },
+    {
+      "id": "1351986433:518",
+      "name": "Screen / Account PINs Panel",
+      "source": ""
+    },
+    {
+      "id": "1351986433:532",
+      "name": "Screen / Family Profiles Panel",
+      "source": ""
+    },
+    {
+      "id": "1351986433:546",
+      "name": "Screen / AI Insights Panel",
+      "source": ""
+    },
+    {
+      "id": "1351986433:558",
+      "name": "Screen / My Profile Modal",
+      "source": ""
+    },
+    {
+      "id": "1351986433:570",
+      "name": "Screen / Change PIN Modal",
+      "source": ""
+    },
+    {
+      "id": "1351986433:584",
+      "name": "Screen / AI Settings Modal",
+      "source": ""
+    },
+    {
+      "id": "1351986433:600",
+      "name": "Screen / Cloud Backup Modal",
+      "source": ""
+    },
+    {
+      "id": "1351986433:612",
+      "name": "Screen / Destructive Confirm Modal",
+      "source": ""
+    },
+    {
+      "id": "1351986433:622",
+      "name": "Screen / Header Menu & Toast",
+      "source": ""
+    }
+  ]
+}

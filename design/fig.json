@@ -1,0 +1,1091 @@
+{
+  "file": "design/cheerbud.fig",
+  "pages": [
+    {
+      "id": "1267547823:45",
+      "name": "Tokens",
+      "childCount": 1,
+      "children": [
+        {
+          "id": "1267547823:49",
+          "name": "Tokens Sheet",
+          "type": "FRAME"
+        }
+      ]
+    },
+    {
+      "id": "1267547823:46",
+      "name": "Motion",
+      "childCount": 1,
+      "children": [
+        {
+          "id": "1267547823:167",
+          "name": "Motion Sheet",
+          "type": "FRAME"
+        }
+      ]
+    },
+    {
+      "id": "1267547823:47",
+      "name": "States",
+      "childCount": 19,
+      "children": [
+        {
+          "id": "1351986433:154",
+          "name": "States Header",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:157",
+          "name": "Row · Button",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:188",
+          "name": "Row · PIN Pad Key",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:211",
+          "name": "Row · PIN Dot",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:226",
+          "name": "Row · Text Input",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:245",
+          "name": "Row · Select Dropdown",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:260",
+          "name": "Row · Toggle Switch",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:275",
+          "name": "Row · Status Badge",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:298",
+          "name": "Row · Metric Card",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:309",
+          "name": "Row · Change Item Row",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:320",
+          "name": "Row · Trend Chart",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:331",
+          "name": "Row · Activity Bar Chart",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:342",
+          "name": "Row · Provenance Table",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:353",
+          "name": "Row · Report List Item",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:368",
+          "name": "Row · Timeline Event Row",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:383",
+          "name": "Row · Header Bar",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:394",
+          "name": "Row · Banner Notice",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:413",
+          "name": "Row · Toast Notification",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:424",
+          "name": "Row · Modal Dialog Card",
+          "type": "FRAME"
+        }
+      ]
+    },
+    {
+      "id": "1267547823:48",
+      "name": "Screens",
+      "childCount": 16,
+      "children": [
+        {
+          "id": "1351986433:435",
+          "name": "Screens Header",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:438",
+          "name": "Screen / Login PIN Lock",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:452",
+          "name": "Screen / Login User Select",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:462",
+          "name": "Screen / Login Add User",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:474",
+          "name": "Screen / Onboarding",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:486",
+          "name": "Screen / Main Health Dashboard",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:504",
+          "name": "Screen / Dashboard Empty",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:518",
+          "name": "Screen / Account PINs Panel",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:532",
+          "name": "Screen / Family Profiles Panel",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:546",
+          "name": "Screen / AI Insights Panel",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:558",
+          "name": "Screen / My Profile Modal",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:570",
+          "name": "Screen / Change PIN Modal",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:584",
+          "name": "Screen / AI Settings Modal",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:600",
+          "name": "Screen / Cloud Backup Modal",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:612",
+          "name": "Screen / Destructive Confirm Modal",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:622",
+          "name": "Screen / Header Menu & Toast",
+          "type": "FRAME"
+        }
+      ]
+    },
+    {
+      "id": "1351986433:19",
+      "name": "Flows",
+      "childCount": 53,
+      "children": [
+        {
+          "id": "1351986433:632",
+          "name": "Flows Header",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:635",
+          "name": "Text",
+          "type": "TEXT"
+        },
+        {
+          "id": "1351986433:636",
+          "name": "FlowStep · Onboarding",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:648",
+          "name": "FlowStep · Main Health Dashboard",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:666",
+          "name": "Edge: Submit Name & PIN",
+          "type": "CONNECTOR"
+        },
+        {
+          "id": "1351986433:670",
+          "name": "Text",
+          "type": "TEXT"
+        },
+        {
+          "id": "1351986433:671",
+          "name": "FlowStep · Login PIN Lock",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:685",
+          "name": "FlowStep · Main Health Dashboard",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:703",
+          "name": "Edge: Enter 4-6 digit PIN",
+          "type": "CONNECTOR"
+        },
+        {
+          "id": "1351986433:707",
+          "name": "Text",
+          "type": "TEXT"
+        },
+        {
+          "id": "1351986433:708",
+          "name": "FlowStep · Login PIN Lock",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:722",
+          "name": "FlowStep · Login User Select",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:732",
+          "name": "FlowStep · Login Add User",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:744",
+          "name": "FlowStep · Login PIN Lock",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:758",
+          "name": "Edge: Switch User",
+          "type": "CONNECTOR"
+        },
+        {
+          "id": "1351986433:762",
+          "name": "Edge: Add Family Member",
+          "type": "CONNECTOR"
+        },
+        {
+          "id": "1351986433:766",
+          "name": "Edge: Create User",
+          "type": "CONNECTOR"
+        },
+        {
+          "id": "1351986433:770",
+          "name": "Text",
+          "type": "TEXT"
+        },
+        {
+          "id": "1351986433:771",
+          "name": "FlowStep · Dashboard Empty",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:785",
+          "name": "FlowStep · Main Health Dashboard",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:803",
+          "name": "Edge: Upload first report",
+          "type": "CONNECTOR"
+        },
+        {
+          "id": "1351986433:807",
+          "name": "Text",
+          "type": "TEXT"
+        },
+        {
+          "id": "1351986433:808",
+          "name": "FlowStep · Main Health Dashboard",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:826",
+          "name": "FlowStep · Header Menu & Toast",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:836",
+          "name": "FlowStep · Main Health Dashboard",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:854",
+          "name": "Edge: Upload PDF / Import Folder",
+          "type": "CONNECTOR"
+        },
+        {
+          "id": "1351986433:858",
+          "name": "Edge: Report detected",
+          "type": "CONNECTOR"
+        },
+        {
+          "id": "1351986433:862",
+          "name": "Text",
+          "type": "TEXT"
+        },
+        {
+          "id": "1351986433:863",
+          "name": "FlowStep · Main Health Dashboard",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:881",
+          "name": "FlowStep · Header Menu & Toast",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:891",
+          "name": "FlowStep · Family Profiles Panel",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:905",
+          "name": "FlowStep · Main Health Dashboard",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:923",
+          "name": "Edge: Open Menu",
+          "type": "CONNECTOR"
+        },
+        {
+          "id": "1351986433:927",
+          "name": "Edge: Family Profiles",
+          "type": "CONNECTOR"
+        },
+        {
+          "id": "1351986433:931",
+          "name": "Edge: Add / Switch Profile",
+          "type": "CONNECTOR"
+        },
+        {
+          "id": "1351986433:935",
+          "name": "Text",
+          "type": "TEXT"
+        },
+        {
+          "id": "1351986433:936",
+          "name": "FlowStep · Main Health Dashboard",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:954",
+          "name": "FlowStep · AI Settings Modal",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:970",
+          "name": "FlowStep · AI Insights Panel",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:982",
+          "name": "Edge: AI Settings",
+          "type": "CONNECTOR"
+        },
+        {
+          "id": "1351986433:986",
+          "name": "Edge: Enable & Save",
+          "type": "CONNECTOR"
+        },
+        {
+          "id": "1351986433:990",
+          "name": "Text",
+          "type": "TEXT"
+        },
+        {
+          "id": "1351986433:991",
+          "name": "FlowStep · Main Health Dashboard",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:1009",
+          "name": "FlowStep · My Profile Modal",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:1021",
+          "name": "FlowStep · Change PIN Modal",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:1035",
+          "name": "FlowStep · Cloud Backup Modal",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:1047",
+          "name": "FlowStep · Account PINs Panel",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:1061",
+          "name": "FlowStep · Destructive Confirm Modal",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:1071",
+          "name": "Edge: My Profile",
+          "type": "CONNECTOR"
+        },
+        {
+          "id": "1351986433:1075",
+          "name": "Edge: Change PIN",
+          "type": "CONNECTOR"
+        },
+        {
+          "id": "1351986433:1079",
+          "name": "Edge: Cloud Backup",
+          "type": "CONNECTOR"
+        },
+        {
+          "id": "1351986433:1083",
+          "name": "Edge: Account PINs",
+          "type": "CONNECTOR"
+        },
+        {
+          "id": "1351986433:1087",
+          "name": "Edge: Delete User",
+          "type": "CONNECTOR"
+        }
+      ]
+    },
+    {
+      "id": "1351986433:20",
+      "name": "Components",
+      "childCount": 19,
+      "children": [
+        {
+          "id": "1351986433:21",
+          "name": "Components Header",
+          "type": "FRAME"
+        },
+        {
+          "id": "1351986433:38",
+          "name": "Button",
+          "type": "COMPONENT_SET"
+        },
+        {
+          "id": "1351986433:49",
+          "name": "PIN Pad Key",
+          "type": "COMPONENT_SET"
+        },
+        {
+          "id": "1351986433:56",
+          "name": "PIN Dot",
+          "type": "COMPONENT_SET"
+        },
+        {
+          "id": "1351986433:65",
+          "name": "Text Input",
+          "type": "COMPONENT_SET"
+        },
+        {
+          "id": "1351986433:72",
+          "name": "Select Dropdown",
+          "type": "COMPONENT_SET"
+        },
+        {
+          "id": "1351986433:79",
+          "name": "Toggle Switch",
+          "type": "COMPONENT_SET"
+        },
+        {
+          "id": "1351986433:90",
+          "name": "Status Badge",
+          "type": "COMPONENT_SET"
+        },
+        {
+          "id": "1351986433:95",
+          "name": "Metric Card",
+          "type": "COMPONENT_SET"
+        },
+        {
+          "id": "1351986433:100",
+          "name": "Change Item Row",
+          "type": "COMPONENT_SET"
+        },
+        {
+          "id": "1351986433:105",
+          "name": "Trend Chart",
+          "type": "COMPONENT_SET"
+        },
+        {
+          "id": "1351986433:110",
+          "name": "Activity Bar Chart",
+          "type": "COMPONENT_SET"
+        },
+        {
+          "id": "1351986433:115",
+          "name": "Provenance Table",
+          "type": "COMPONENT_SET"
+        },
+        {
+          "id": "1351986433:122",
+          "name": "Report List Item",
+          "type": "COMPONENT_SET"
+        },
+        {
+          "id": "1351986433:129",
+          "name": "Timeline Event Row",
+          "type": "COMPONENT_SET"
+        },
+        {
+          "id": "1351986433:134",
+          "name": "Header Bar",
+          "type": "COMPONENT_SET"
+        },
+        {
+          "id": "1351986433:143",
+          "name": "Banner Notice",
+          "type": "COMPONENT_SET"
+        },
+        {
+          "id": "1351986433:148",
+          "name": "Toast Notification",
+          "type": "COMPONENT_SET"
+        },
+        {
+          "id": "1351986433:153",
+          "name": "Modal Dialog Card",
+          "type": "COMPONENT_SET"
+        }
+      ]
+    }
+  ],
+  "collections": [
+    {
+      "id": "1267547823:1",
+      "name": "CheerBud Tokens",
+      "modes": [
+        {
+          "modeId": "1267547823:2",
+          "name": "Light"
+        }
+      ]
+    }
+  ],
+  "variableCount": 48,
+  "variables": [
+    {
+      "id": "1267547823:3",
+      "name": "accent",
+      "type": "COLOR",
+      "valuesByMode": {
+        "1267547823:2": {
+          "r": 0.6117647290229797,
+          "g": 0.33725491166114807,
+          "b": 0.18039216101169586,
+          "a": 1
+        }
+      }
+    },
+    {
+      "id": "1267547823:4",
+      "name": "accent-soft",
+      "type": "COLOR",
+      "valuesByMode": {
+        "1267547823:2": {
+          "r": 0.8313725590705872,
+          "g": 0.5843137502670288,
+          "b": 0.43921568989753723,
+          "a": 1
+        }
+      }
+    },
+    {
+      "id": "1267547823:5",
+      "name": "bg",
+      "type": "COLOR",
+      "valuesByMode": {
+        "1267547823:2": {
+          "r": 0.9607843160629272,
+          "g": 0.9450980424880981,
+          "b": 0.9176470637321472,
+          "a": 1
+        }
+      }
+    },
+    {
+      "id": "1267547823:6",
+      "name": "bg-elev",
+      "type": "COLOR",
+      "valuesByMode": {
+        "1267547823:2": {
+          "r": 1,
+          "g": 1,
+          "b": 1,
+          "a": 1
+        }
+      }
+    },
+    {
+      "id": "1267547823:7",
+      "name": "border",
+      "type": "COLOR",
+      "valuesByMode": {
+        "1267547823:2": {
+          "r": 0.12156862765550613,
+          "g": 0.10196078568696976,
+          "b": 0.0784313753247261,
+          "a": 0.07999999821186066
+        }
+      }
+    },
+    {
+      "id": "1267547823:8",
+      "name": "border-strong",
+      "type": "COLOR",
+      "valuesByMode": {
+        "1267547823:2": {
+          "r": 0.12156862765550613,
+          "g": 0.10196078568696976,
+          "b": 0.0784313753247261,
+          "a": 0.14000000059604645
+        }
+      }
+    },
+    {
+      "id": "1267547823:9",
+      "name": "danger",
+      "type": "COLOR",
+      "valuesByMode": {
+        "1267547823:2": {
+          "r": 0.6627451181411743,
+          "g": 0.23137255012989044,
+          "b": 0.23137255012989044,
+          "a": 1
+        }
+      }
+    },
+    {
+      "id": "1267547823:10",
+      "name": "danger-tint",
+      "type": "COLOR",
+      "valuesByMode": {
+        "1267547823:2": {
+          "r": 0.7490196228027344,
+          "g": 0.2862745225429535,
+          "b": 0.2862745225429535,
+          "a": 0.07999999821186066
+        }
+      }
+    },
+    {
+      "id": "1267547823:11",
+      "name": "ease-productive",
+      "type": "STRING",
+      "valuesByMode": {
+        "1267547823:2": "cubic-bezier(0.22, 1, 0.36, 1)"
+      }
+    },
+    {
+      "id": "1267547823:12",
+      "name": "ease-spring",
+      "type": "STRING",
+      "valuesByMode": {
+        "1267547823:2": "cubic-bezier(0.16, 1, 0.3, 1)"
+      }
+    },
+    {
+      "id": "1267547823:13",
+      "name": "ease-subtle",
+      "type": "STRING",
+      "valuesByMode": {
+        "1267547823:2": "cubic-bezier(0.32, 0.72, 0, 1)"
+      }
+    },
+    {
+      "id": "1267547823:14",
+      "name": "font-body",
+      "type": "STRING",
+      "valuesByMode": {
+        "1267547823:2": "\"Plus Jakarta Sans\", sans-serif"
+      }
+    },
+    {
+      "id": "1267547823:15",
+      "name": "font-display",
+      "type": "STRING",
+      "valuesByMode": {
+        "1267547823:2": "\"Instrument Serif\", serif"
+      }
+    },
+    {
+      "id": "1267547823:16",
+      "name": "motion-fast",
+      "type": "FLOAT",
+      "valuesByMode": {
+        "1267547823:2": 180
+      }
+    },
+    {
+      "id": "1267547823:17",
+      "name": "motion-medium",
+      "type": "FLOAT",
+      "valuesByMode": {
+        "1267547823:2": 260
+      }
+    },
+    {
+      "id": "1267547823:18",
+      "name": "motion-slow",
+      "type": "FLOAT",
+      "valuesByMode": {
+        "1267547823:2": 360
+      }
+    },
+    {
+      "id": "1267547823:19",
+      "name": "muted",
+      "type": "COLOR",
+      "valuesByMode": {
+        "1267547823:2": {
+          "r": 0.4313725531101227,
+          "g": 0.3843137323856354,
+          "b": 0.3294117748737335,
+          "a": 1
+        }
+      }
+    },
+    {
+      "id": "1267547823:20",
+      "name": "primary",
+      "type": "COLOR",
+      "valuesByMode": {
+        "1267547823:2": {
+          "r": 0.1764705926179886,
+          "g": 0.3529411852359772,
+          "b": 0.27843138575553894,
+          "a": 1
+        }
+      }
+    },
+    {
+      "id": "1267547823:21",
+      "name": "primary-hover",
+      "type": "COLOR",
+      "valuesByMode": {
+        "1267547823:2": {
+          "r": 0.22745098173618317,
+          "g": 0.4470588266849518,
+          "b": 0.3490196168422699,
+          "a": 1
+        }
+      }
+    },
+    {
+      "id": "1267547823:22",
+      "name": "primary-tint",
+      "type": "COLOR",
+      "valuesByMode": {
+        "1267547823:2": {
+          "r": 0.1764705926179886,
+          "g": 0.3529411852359772,
+          "b": 0.27843138575553894,
+          "a": 0.05999999865889549
+        }
+      }
+    },
+    {
+      "id": "1267547823:23",
+      "name": "radius",
+      "type": "FLOAT",
+      "valuesByMode": {
+        "1267547823:2": 16
+      }
+    },
+    {
+      "id": "1267547823:24",
+      "name": "radius-lg",
+      "type": "FLOAT",
+      "valuesByMode": {
+        "1267547823:2": 24
+      }
+    },
+    {
+      "id": "1267547823:25",
+      "name": "radius-sm",
+      "type": "FLOAT",
+      "valuesByMode": {
+        "1267547823:2": 8
+      }
+    },
+    {
+      "id": "1267547823:26",
+      "name": "shadow",
+      "type": "STRING",
+      "valuesByMode": {
+        "1267547823:2": "0 2px 8px rgba(31, 26, 20, 0.05), 0 4px 20px rgba(31, 26, 20, 0.04)"
+      }
+    },
+    {
+      "id": "1267547823:27",
+      "name": "shadow-lg",
+      "type": "STRING",
+      "valuesByMode": {
+        "1267547823:2": "0 8px 30px rgba(31, 26, 20, 0.07), 0 2px 8px rgba(31, 26, 20, 0.03)"
+      }
+    },
+    {
+      "id": "1267547823:28",
+      "name": "shadow-sm",
+      "type": "STRING",
+      "valuesByMode": {
+        "1267547823:2": "0 1px 2px rgba(31, 26, 20, 0.04), 0 1px 3px rgba(31, 26, 20, 0.03)"
+      }
+    },
+    {
+      "id": "1267547823:29",
+      "name": "success",
+      "type": "COLOR",
+      "valuesByMode": {
+        "1267547823:2": {
+          "r": 0.2078431397676468,
+          "g": 0.41960784792900085,
+          "b": 0.26274511218070984,
+          "a": 1
+        }
+      }
+    },
+    {
+      "id": "1267547823:30",
+      "name": "success-tint",
+      "type": "COLOR",
+      "valuesByMode": {
+        "1267547823:2": {
+          "r": 0.29019609093666077,
+          "g": 0.5490196347236633,
+          "b": 0.3529411852359772,
+          "a": 0.10000000149011612
+        }
+      }
+    },
+    {
+      "id": "1267547823:31",
+      "name": "text",
+      "type": "COLOR",
+      "valuesByMode": {
+        "1267547823:2": {
+          "r": 0.12156862765550613,
+          "g": 0.10196078568696976,
+          "b": 0.0784313753247261,
+          "a": 1
+        }
+      }
+    },
+    {
+      "id": "1267547823:32",
+      "name": "text-secondary",
+      "type": "COLOR",
+      "valuesByMode": {
+        "1267547823:2": {
+          "r": 0.29019609093666077,
+          "g": 0.250980406999588,
+          "b": 0.2078431397676468,
+          "a": 1
+        }
+      }
+    },
+    {
+      "id": "1351986433:1",
+      "name": "on-primary",
+      "type": "COLOR",
+      "valuesByMode": {
+        "1267547823:2": {
+          "r": 1,
+          "g": 1,
+          "b": 1,
+          "a": 1
+        }
+      }
+    },
+    {
+      "id": "1351986433:2",
+      "name": "danger-text",
+      "type": "COLOR",
+      "valuesByMode": {
+        "1267547823:2": {
+          "r": 0.6392157077789307,
+          "g": 0.1882352977991104,
+          "b": 0.1882352977991104,
+          "a": 1
+        }
+      }
+    },
+    {
+      "id": "1351986433:3",
+      "name": "success-text",
+      "type": "COLOR",
+      "valuesByMode": {
+        "1267547823:2": {
+          "r": 0.1411764770746231,
+          "g": 0.3607843220233917,
+          "b": 0.20392157137393951,
+          "a": 1
+        }
+      }
+    },
+    {
+      "id": "1351986433:4",
+      "name": "border-solid",
+      "type": "COLOR",
+      "valuesByMode": {
+        "1267547823:2": {
+          "r": 0.8627451062202454,
+          "g": 0.8352941274642944,
+          "b": 0.7882353067398071,
+          "a": 1
+        }
+      }
+    },
+    {
+      "id": "1351986433:5",
+      "name": "space/1",
+      "type": "FLOAT",
+      "valuesByMode": {
+        "1267547823:2": 4
+      }
+    },
+    {
+      "id": "1351986433:6",
+      "name": "space/2",
+      "type": "FLOAT",
+      "valuesByMode": {
+        "1267547823:2": 8
+      }
+    },
+    {
+      "id": "1351986433:7",
+      "name": "space/3",
+      "type": "FLOAT",
+      "valuesByMode": {
+        "1267547823:2": 12
+      }
+    },
+    {
+      "id": "1351986433:8",
+      "name": "space/4",
+      "type": "FLOAT",
+      "valuesByMode": {
+        "1267547823:2": 16
+      }
+    },
+    {
+      "id": "1351986433:9",
+      "name": "space/5",
+      "type": "FLOAT",
+      "valuesByMode": {
+        "1267547823:2": 20
+      }
+    },
+    {
+      "id": "1351986433:10",
+      "name": "space/6",
+      "type": "FLOAT",
+      "valuesByMode": {
+        "1267547823:2": 24
+      }
+    },
+    {
+      "id": "1351986433:11",
+      "name": "space/8",
+      "type": "FLOAT",
+      "valuesByMode": {
+        "1267547823:2": 32
+      }
+    },
+    {
+      "id": "1351986433:12",
+      "name": "radius/full",
+      "type": "FLOAT",
+      "valuesByMode": {
+        "1267547823:2": 999
+      }
+    },
+    {
+      "id": "1351986433:13",
+      "name": "text/xs",
+      "type": "FLOAT",
+      "valuesByMode": {
+        "1267547823:2": 11
+      }
+    },
+    {
+      "id": "1351986433:14",
+      "name": "text/sm",
+      "type": "FLOAT",
+      "valuesByMode": {
+        "1267547823:2": 13
+      }
+    },
+    {
+      "id": "1351986433:15",
+      "name": "text/base",
+      "type": "FLOAT",
+      "valuesByMode": {
+        "1267547823:2": 14
+      }
+    },
+    {
+      "id": "1351986433:16",
+      "name": "text/lg",
+      "type": "FLOAT",
+      "valuesByMode": {
+        "1267547823:2": 16
+      }
+    },
+    {
+      "id": "1351986433:17",
+      "name": "text/xl",
+      "type": "FLOAT",
+      "valuesByMode": {
+        "1267547823:2": 20
+      }
+    },
+    {
+      "id": "1351986433:18",
+      "name": "text/2xl",
+      "type": "FLOAT",
+      "valuesByMode": {
+        "1267547823:2": 28
+      }
+    }
+  ]
+}

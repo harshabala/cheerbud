@@ -314,3 +314,19 @@ Done:
   2. `no-deeply-nested`: `16` (`Motion`: 4 on `toast-highlight` poses; `Screens`: 12 on `Login PIN Numpad` keys)
   3. `pixel-perfect`: `9` (`Screens`: 9 — subpixel `x` offsets on centered text labels in numpad keys, footer, and trend chart bar labels)
 - Assessment: None of the top 3 warning rules hide a real A4 problem. `no-detached-instances` is a heuristic on plain frames in a `.fig` without master component instances; `no-deeply-nested` is 7 levels vs max 6 from page/sheet/row/key hierarchy; `pixel-perfect` reflects centered text layers inside integer-width containers. No `.fig` or product code changes made.
+
+## 2026-12-04, Antigravity (full-cheerbud)
+Workstream: Full Design Capture (`DESIGN-FULL-2026-11-30.md`) on `design/full`
+Done:
+- Inspected `public/index.html`, `public/styles.css`, `public/app.js`, and `public/src/*.js` and authored `design/inventory.md` with `source: file:line` citations: 15 screens, 18 components, 56 variants/states, 8 flows, 3 modes/breakpoints.
+- Created `design/tools/build_full_fig.mjs` and rebuilt `design/cheerbud.fig` into a 6-page OpenPencil document (1346 nodes):
+  - Preserved `Tokens` (118 nodes) and `Motion` (158 nodes) intact; added `FLOAT` spacing/radius/type and contrast-safe semantic color variables to `CheerBud Tokens` (48 variables total).
+  - Built `Components` (18 `COMPONENT_SET` nodes, 56 `COMPONENT` variants with variable bindings and `Source: file:line` descriptions).
+  - Built `States` (18 rows, 56 live `INSTANCE` nodes).
+  - Built `Screens` (15 `Screen / <name>` frames composed from live component instances using synthetic fixture data only).
+  - Built `Flows` (8 user flows, 18 labelled `CONNECTOR` edges).
+- Generated `design/component-map.json` and `design/fig.json`, updated `design/README.md` with the 100% Coverage Table and Regenerate commands, and exported all 6 pages at 0.5× PNG to `design/screenshots/{tokens,motion,components,states,screens,flows}.png`.
+Verified:
+- `openpencil lint design/cheerbud.fig --preset strict`: 0 errors (1144 warnings, 0 info).
+- `openpencil info design/cheerbud.fig`: 6 pages, 1346 nodes.
+- No product code (`public/`, `src/`, `server.js`) modified.
