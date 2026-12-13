@@ -26,9 +26,11 @@ export function normalizeReportForClient(userId, report) {
   };
 }
 
+// Upload folder for the signed-in user only. Never derived from client headers or
+// body fields; returns null when there is no session user so nothing is written.
 export function resolveUploadDestination(req, uploadsDir) {
-  const userId = req.userId || "default";
-  return path.join(uploadsDir, userId);
+  if (!req.userId) return null;
+  return path.join(uploadsDir, req.userId);
 }
 
 function average(values = []) {
@@ -124,6 +126,12 @@ export function registerReportRoutes(app, { store, measureStore, uploadsDir, ocr
   const storage = multer.diskStorage({
     destination: (req, _file, cb) => {
       const dest = resolveUploadDestination(req, uploadsDir);
+      if (!dest) {
+        const error = new Error("Not authenticated");
+        error.status = 401;
+        cb(error);
+        return;
+      }
       fs.mkdir(dest, { recursive: true })
         .then(() => cb(null, dest))
         .catch((error) => {
@@ -199,7 +207,9 @@ export function registerReportRoutes(app, { store, measureStore, uploadsDir, ocr
     }
   });
 
-  app.post("/api/reports/upload", upload.single("report"), async (req, res) => {
+  // requireSession runs here as well as in the global /api/reports guard, so multer
+  // never touches disk for an unauthenticated request even if route order changes.
+  app.post("/api/reports/upload", requireSession, upload.single("report"), async (req, res) => {
     let targetId;
     try {
       targetId = await resolveTargetId(req, store);
