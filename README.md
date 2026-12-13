@@ -1,101 +1,122 @@
-# CheerBud Health App
+# CheerBud Health
 
-A local-first health dashboard served by an Express backend and a vanilla JavaScript frontend, also packaged as a macOS desktop app with Electron.
+> A local-first health dashboard: upload your lab reports, see what changed since last time, and keep it all on your Mac.
+
+![Node.js 22.13+](https://img.shields.io/badge/node-%E2%89%A522.13-339933?logo=node.js&logoColor=white)
+![License](https://img.shields.io/badge/license-MIT-gray)
+
+![The "What changed" screen with synthetic demo data](docs/screenshots/dashboard.png)
+
+<!-- TODO: add a short demo GIF of uploading a report and opening its trend. -->
+
+## What it does
+
+- Reads lab reports (PDFs and photos) on your machine and turns each value into a time series, with the reference range printed on the report and where on the page it came from.
+- Shows a "What changed" first screen and per-measure trend charts, so a new report is compared with the previous one without you asking.
+- Keeps everything local: an Express server on `127.0.0.1`, two SQLite files, and an optional Electron wrapper for macOS. Nothing diagnoses; ranges are only the ones printed on your reports.
 
 ## Features
 
-- Gold + black themed UI
-- Multi-user accounts: first-run owner setup, PIN login (4 to 6 digits, hashed with bcrypt), server-side sessions, rate limiting and an audit log
-- API-driven dashboard data per user
-- Health report uploads (PDF and screenshots) with text extraction (`pdf-parse`, `tesseract.js`, and `@llamaindex/liteparse` for scanned PDFs or when enhanced parsing is on); reports can be renamed or deleted
-- Google Fit sync endpoint
-- Apple Health sync via a bridge endpoint
-- AI-generated health insights (`src/services/llmService.js`, OpenAI and Gemini endpoints) with per-user settings
-- Sync status/trigger endpoints and data export/import
-
-## Stack
-
-Node.js (ES modules), Express 4, multer, bcrypt, Electron 33 + electron-builder, Vitest for tests. Data lives in two local SQLite files in the storage directory (`node:sqlite`, Node 22.13 or newer): `identity.db` (users, PIN hashes, settings, tokens) and `records.db` (report metadata, measurements with provenance, integration data), joined only by an opaque id. See `docs/adr/0001-split-identity-and-records-stores.md`. An older `app-state.json` and `cheerbud.db` are imported once at startup and left untouched, with copies in `backups/pre-split/`.
+| Area | What is there |
+|---|---|
+| Accounts | First-run owner setup, up to 6 users, PIN login (4 to 6 digits, bcrypt with a pepper), server-side sessions, lockout and rate limiting, audit log |
+| Family profiles | One owner manages records for family members, each with their own timeline, without separate logins |
+| Report import | Upload PDFs and images (PDF, PNG, JPEG, WebP, HEIC); text extraction with `pdf-parse`, `tesseract.js` and `@llamaindex/liteparse` for scanned PDFs; bulk import of every PDF in a folder, skipping duplicates by content hash |
+| Lab extraction | Tabular lab rows mapped to a local catalogue of tests (`src/catalogue/catalogue.json`) with unit conversions, printed reference ranges and page/line provenance; uncertain rows are kept for confirmation, never guessed |
+| Charts | "What changed" screen, trend lines with the printed range shaded, and a provenance table per measure; hand-drawn SVG, no chart library or network |
+| Timeline | Medications, supplements and life events entered by hand and drawn on the trends |
+| Integrations | Apple Health through a bridge endpoint; Google Fit sync endpoint |
+| AI insights (optional, off by default) | OpenAI, Gemini or a local Ollama model, with the user's own key; insights are asked to cite the report, date and value for every claim |
+| Backup | Export/import, and optional iCloud Drive sync of the identity and records stores |
 
 ## Quick start
 
-1. Install dependencies:
+Requires Node.js 22.13 or newer (it uses `node:sqlite`).
 
 ```bash
 npm install
-```
-
-2. Configure environment variables:
-
-```bash
-cp .env.example .env
-```
-
-3. Start app:
-
-```bash
+cp .env.example .env   # optional; set CHEERBUD_PEPPER before creating users
 npm run dev
 ```
 
-Open `http://localhost:3000`.
+Open `http://localhost:3000` and create the owner account. If port 3000 is busy the server tries 3001, 3002 and so on.
 
-The server listens on `127.0.0.1` only, so the dashboard is not reachable from other devices on your network. Set `HOST=0.0.0.0` if you deliberately want LAN access.
+The server listens on `127.0.0.1` only. Set `HOST=0.0.0.0` only if you deliberately want LAN access (plain HTTP; see [SECURITY.md](SECURITY.md)).
 
-If port `3000` is busy, the server now automatically tries `3001`, `3002`, and so on.
-
-If you want auto-restart on file changes, use:
+To explore with invented data instead of your own, seed a throwaway storage folder (demo user PIN `1234`; use the same pepper for both commands):
 
 ```bash
-npm run dev:watch
+CHEERBUD_PEPPER=demo-pepper node scripts/seed-synthetic-demo.js /tmp/cheerbud-demo
+CHEERBUD_PEPPER=demo-pepper CHEERBUD_STORAGE_DIR=/tmp/cheerbud-demo npm run dev
 ```
 
-`dev:watch` watches only `src/` and `public/` to avoid restart loops from runtime data writes.
+`npm run dev:watch` restarts on changes to `src/` and `public/` only, to avoid loops from runtime data writes.
 
-## Run as a macOS desktop app
-
-Install desktop dependencies:
+### Run as a macOS desktop app
 
 ```bash
-npm install
+npm run desktop:dev    # Electron window in developer mode
+npm run desktop:pack   # unpacked .app under dist/
+npm run desktop:app    # robust packer: builds in /tmp and copies the .app back to dist/
+npm run desktop        # opens the packaged "CheerBud Health.app" (builds it first if missing)
 ```
 
-Launch as a native desktop window (no browser tab needed):
+The desktop app keeps its data in `~/Library/Application Support/CheerBud Health/storage/`, not inside the `.app`. The build is not signed.
 
-```bash
-npm run desktop
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Mac["Your Mac (127.0.0.1)"]
+    UI["Browser or Electron window<br/>public/ (vanilla JS, SVG charts)"]
+    subgraph Server["Express server (src/server.js)"]
+      MW["Security headers, sessions,<br/>rate limits, profile ownership"]
+      R["Routes: setup, auth, users, profiles,<br/>reports, measures, events, insights,<br/>integrations, sync"]
+      X["Report analysis<br/>pdf-parse, tesseract.js, LiteParse<br/>+ lab extractor + catalogue"]
+    end
+    ID[("identity.db<br/>users, PIN hashes, settings")]
+    REC[("records.db<br/>reports, observations, provenance")]
+    UP["uploads/ (report files)"]
+  end
+  UI -->|"x-session-id"| MW --> R
+  R --> X
+  R --> ID
+  R --> REC
+  R --> UP
+  R -. "opt-in" .-> AI["OpenAI / Gemini / local Ollama"]
+  R -. "opt-in" .-> INT["Apple Health bridge, Google Fit"]
+  R -. "opt-in" .-> IC["iCloud Drive backup"]
 ```
 
-Note: `npm run desktop` opens the packaged `CheerBud Health.app`.  
-For developer-mode Electron launch, use `npm run desktop:dev`.
+Users and health records live in two separate SQLite files joined only by an opaque id, so either can be synced or exported on its own; see [ADR 0001](docs/adr/0001-split-identity-and-records-stores.md). An older `app-state.json` or `cheerbud.db` is imported once at startup and left untouched, with copies in `backups/`.
 
-Build a distributable mac app bundle:
-
-```bash
-npm run desktop:pack
+```
+src/server.js        Config, shared context, middleware order, startServer()
+src/routes/          One module per area; each exports registerXRoutes(app, ctx)
+src/auth/            PIN hashing, sessions, rate limiting, audit log, profile ownership
+src/http/            Security headers and error-handling middleware
+src/store/           identity.db and records.db stores, migrations
+src/services/        Report analysis, lab extraction, changes, LLM insights, integrations, sync
+src/catalogue/       Catalogue of measurable tests, units and conversions
+public/              Frontend (index.html, app.js, src/, styles.css, bundled fonts)
+electron/main.cjs    Desktop shell
+tests/               Vitest tests (server, auth, store, services, frontend render tests)
+docs/                ADRs, plans, screenshots; design/ holds the design-system capture
 ```
 
-The generated `.app` is created under `dist/` (inside the mac unpacked output folder).
+## Tech stack
 
-If packaging in `Documents/` is flaky, use the robust packer (builds in `/tmp` and copies the `.app` back):
+| Layer | Choice |
+|---|---|
+| Server | Node.js 22.13+ (ES modules), Express 5, multer |
+| Storage | `node:sqlite` (`identity.db`, `records.db`), files for uploads |
+| Auth | bcrypt PIN hashes with a pepper, in-memory sessions |
+| Parsing | `pdf-parse`, `tesseract.js`, `@llamaindex/liteparse` |
+| Frontend | Vanilla JavaScript, hand-drawn SVG charts, bundled Plus Jakarta Sans and Instrument Serif |
+| Desktop | Electron + electron-builder (macOS) |
+| Tests | Vitest, ESLint |
 
-```bash
-npm run desktop:app
-```
-
-Desktop storage location:
-- App state JSON and uploaded reports are saved in a writable app-data folder (not inside `.app`), under:
-  - `~/Library/Application Support/CheerBud Health/storage/`
-
-## Tests and lint
-
-Vitest tests live in `tests/` (server routes and access control, auth, store, report parsing, LLM and sync services).
-
-```bash
-npm test
-npm run lint
-```
-
-## Environment variables
+## Configuration
 
 Copy `.env.example` to `.env` (never commit `.env`). All variables are optional.
 
@@ -103,95 +124,81 @@ Copy `.env.example` to `.env` (never commit `.env`). All variables are optional.
 |---|---|
 | `PORT` | Port to try first (default `3000`). |
 | `HOST` | Interface to listen on (default `127.0.0.1`). |
-| `CHEERBUD_PEPPER` | Secret mixed into PIN hashes. Set it before creating users; changing it later invalidates existing PINs. |
-| `CHEERBUD_STORAGE_DIR` | Folder for `app-state.json`, backups, logs, OCR data and uploads (default: repo root; desktop app: `~/Library/Application Support/CheerBud Health/storage`). |
+| `CHEERBUD_PEPPER` | Secret mixed into PIN hashes. Set it before creating users; changing it later invalidates existing PINs. Without it a built-in development value is used. |
+| `CHEERBUD_STORAGE_DIR` | Folder for databases, backups, logs, OCR data and uploads (default: repo root; desktop app: `~/Library/Application Support/CheerBud Health/storage`). |
 | `CHEERBUD_UPLOADS_DIR` | Override for the uploads folder (default `<storage>/uploads`). |
 | `CHEERBUD_SYNC_INTERVAL_MS` | iCloud backup interval (default 5 minutes). |
 | `GOOGLE_FIT_ACCESS_TOKEN` | Fallback Google Fit OAuth token. |
 | `APPLE_HEALTH_BRIDGE_URL`, `APPLE_HEALTH_BRIDGE_KEY` | Fallback Apple Health bridge settings. |
 | `OPENAI_API_KEY`, `GEMINI_API_KEY` | Fallback keys for AI insights when a user has not saved their own. |
+| `OLLAMA_URL` | Chat endpoint for the local model option (default `http://127.0.0.1:11434/api/chat`). |
 
-## API endpoints
+## API
 
-Most `/api` routes require a logged-in session.
+Everything except health, setup and login needs an `x-session-id` header. Profile-scoped routes accept `profileId` (query, body or `x-profile-id` header) for a family profile the caller owns.
 
 - `GET /api/health` - health check
 - `GET /api/setup/status`, `POST /api/setup/owner` - first-run owner setup
-- `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/session` - authentication
+- `GET /api/auth/users`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/session` - login
 - `GET/POST /api/users`, `GET/PATCH /api/users/me`, `PATCH/DELETE /api/users/:id` - user management
-- `GET /api/dashboard` - dashboard summary + trend + reports + integration status
-- `GET /api/reports` - list uploaded reports
-- `PATCH /api/reports/:id`, `DELETE /api/reports/:id` - update or delete a report (deleting also removes the file)
-- `GET /uploads/:userId/:file` - download a report file (only the owning user's session)
+- `GET/POST /api/profiles`, `DELETE /api/profiles/:id` - family profiles
+- `GET /api/dashboard` - summary, trend, recent reports and integration status
+- `GET /api/reports`, `POST /api/reports/upload` (`multipart/form-data`, field `report`), `POST /api/reports/bulk-import`, `PATCH/DELETE /api/reports/:id`
+- `GET /uploads/:userId/:file` - download a report file (owner's session only)
+- `GET /api/changes`, `GET /api/measures`, `GET /api/measures/:id/series` - what changed and time series
+- `GET/POST /api/timeline-events`, `DELETE /api/timeline-events/:id` - medications, supplements, life events
 - `GET/PATCH /api/insights/settings`, `POST /api/insights/generate`, `GET /api/insights/latest` - AI insights
-- `GET /api/sync/status`, `PATCH /api/sync/settings`, `POST /api/sync/trigger` - sync controls
-- `GET /api/export`, `POST /api/import` - data export and import
-- `POST /api/reports/upload` - upload health report (`multipart/form-data` with `report` field)
-- `POST /api/integrations/google-fit/sync` - sync Google Fit data (`accessToken` in JSON body or `GOOGLE_FIT_ACCESS_TOKEN` env)
-- `POST /api/integrations/apple-health/sync` - sync Apple Health bridge data (`bridgeUrl`, optional `apiKey`)
+- `POST /api/integrations/google-fit/sync`, `POST /api/integrations/apple-health/sync`
+- `GET /api/sync/status`, `PATCH /api/sync/settings`, `POST /api/sync/trigger`, `GET /api/export`, `POST /api/import`, `GET /api/storage/status`
 
-## Integration notes
+### Apple Health bridge
 
-### Google Fit
-
-Provide an OAuth access token with Fitness API scopes, then call the sync endpoint.
-
-### Apple Health
-
-Web apps do not have direct access to Apple HealthKit cloud data. This app expects a bridge endpoint that returns normalized JSON at:
-
-`GET {bridgeUrl}/summary?range=7d`
-
-Expected JSON shape:
+Web apps cannot read HealthKit directly. CheerBud expects a bridge that returns normalised JSON at `GET {bridgeUrl}/summary?range=7d`:
 
 ```json
 {
   "steps7d": 52000,
   "calories7d": 3400,
   "sleepAvgHours": 7.2,
-  "trend": [
-    { "date": "2026-03-10", "steps": 8100, "calories": 510 }
-  ]
+  "trend": [{ "date": "2026-03-10", "steps": 8100, "calories": 510 }]
 }
 ```
 
-## Storage
+### Storage and network use
 
-Everything lives under the storage folder (see `CHEERBUD_STORAGE_DIR`):
+Everything lives under the storage folder: `identity.db`, `records.db`, `backups/`, `uploads/<userId>/`, `logs/app.log` (audit log) and `ocr-cache/`. OCR language data is downloaded on first use: English data for images (about 5 MB, tesseract.js CDN) and for scanned PDFs (LiteParse, from GitHub). Your reports themselves are not sent anywhere unless you turn on an AI provider or a sync.
 
-- `app-state.json` plus rotating `backups/` (never commit these)
-- `uploads/<userId>/` for report files
-- `logs/app.log` for the audit log (logins, failed logins, user changes, export/import)
-- `ocr-cache/` for OCR language data. The first image upload downloads English OCR data (about 5 MB) from the tesseract.js CDN. PDFs, including scanned PDFs (read with LiteParse's bundled OCR), are parsed fully offline.
+## Tests and lint
 
-## Security notes
-
-- Report files are served only to the signed-in owner; there is no public `/uploads` folder.
-- PINs are bcrypt-hashed with a pepper. After 5 wrong PINs an account locks for 30 seconds, doubling with each further failure up to 15 minutes, on top of a per-IP limit of 10 attempts per minute.
-- Stored AI API keys are never sent back to the browser.
-- Sessions live in server memory and end when the server restarts.
-
-## Project structure
-
-```
-src/server.js        Config, shared context, middleware order, startServer()
-src/routes/          One module per area (setup, auth, users, reports, integrations, insights, sync)
-src/http/            Security headers, rate-limit and error-handling middleware
-src/setupState.js    First-run / legacy-import detection
-src/syncScheduler.js iCloud sync config and timer
-src/auth/            PIN hashing, sessions, rate limiting, audit log, middleware
-src/services/        Google Fit, Apple Health bridge, LLM insights, report analysis, sync
-src/store/           JSON data store with lockfile
-public/              Frontend (index.html, app.js, src/, styles.css)
-electron/main.cjs    Desktop shell
-tests/               Vitest tests
-docs/superpowers/    Design specs and plans
+```bash
+npm test
+npm run lint
 ```
 
-## Branches
+Vitest covers server routes and access control, auth, the stores and migrations, report parsing and lab extraction, the LLM and sync services, and fake-DOM render tests for the charts and reports views. CI runs both on every pull request.
 
-`legacy/code-copy-*` branches are preserved snapshots; do not delete them.
+## Status and roadmap
+
+CheerBud is a working personal project, still in progress. Screens and screenshots use synthetic demo data; real reports have not yet been run through the extraction test set.
+
+Done:
+- Local catalogue of tests and unit conversions with cited sources.
+- Lab extraction with printed ranges and provenance (synthetic test set: 71 of 71 values correct).
+- Split SQLite stores with one-time migration; "What changed" screen and trend charts.
+- Bulk folder import, family profiles, medication and life-event timeline.
+
+Next (from [the North Star plan](docs/plans/2026-11-13-north-star.md)):
+- Check extraction and trends against ten or more of the owner's real reports.
+- Daily data and lab data on one timeline; decide what replaces Google Fit.
+- Insights that link every claim to its data, with an eval set.
+- A one-page doctor-visit summary, retest reminders, and storing non-table (imaging) reports.
+
+Known limitations are listed in [SECURITY.md](SECURITY.md).
+
+## Credits
+
+Bundled fonts (Plus Jakarta Sans, Instrument Serif) are under the SIL Open Font License; see [THIRD_PARTY.md](THIRD_PARTY.md).
 
 ## License
 
-No license file is included; all rights reserved by the owner unless stated otherwise.
+[MIT](LICENSE) © 2026 Harsha Balakrishnan

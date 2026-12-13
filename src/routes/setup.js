@@ -37,6 +37,7 @@ export function registerSetupRoutes(app, { store, setupState, pepper, rateLimite
 
   app.get("/api/auth/users", async (_req, res) => {
     const snapshot = await setupState.getSetupSnapshot();
-    res.json({ users: snapshot.users });
+    // Unauthenticated: send only what the login picker needs.
+    res.json({ users: snapshot.users.map(({ id, name, isAdmin }) => ({ id, name, isAdmin })) });
   });
 }

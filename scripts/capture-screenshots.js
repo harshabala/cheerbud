@@ -11,7 +11,7 @@ const repoRoot = path.resolve(__dirname, "..");
 const CANDIDATES = [
   process.env.CHROME_PATH,
   "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
-  "/Users/harshabalakrishnan/.codeium/windsurf/ws-browser/chromium-1169/chrome-mac/Chromium.app/Contents/MacOS/Chromium",
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
   "/Applications/Chromium.app/Contents/MacOS/Chromium"
 ].filter(Boolean);
 
