@@ -136,7 +136,7 @@ describe("security: SEC-CB-01 profile authorization and SEC-CB-02 upload isolati
     expect(resolveUploadDestination({ userId: "alice", headers: { "x-user-id": "target-user" } }, uploadsDir))
       .toBe(path.join(uploadsDir, "alice"));
     expect(resolveUploadDestination({ headers: { "x-user-id": "target-user" } }, uploadsDir))
-      .toBe(path.join(uploadsDir, "default"));
+      .toBeNull();
 
     // Integration assertion: server upload with x-user-id set stores file only in caller's folder
     const storageDir = path.join(tempDir, "storage");
@@ -185,5 +185,67 @@ describe("security: SEC-CB-01 profile authorization and SEC-CB-02 upload isolati
 
     const bobFiles = await fs.readdir(bobUploads);
     expect(bobFiles.length).toBe(1);
+  });
+
+  it("SEC-CB-02: an unauthenticated upload is rejected before anything is written to disk", async () => {
+    const storageDir = path.join(tempDir, "storage");
+    await fs.mkdir(storageDir, { recursive: true });
+
+    server = await startTestServer({ storageDir });
+    const alice = await setupOwner(server, { name: "Alice", pin: "1234" });
+
+    const uploadsBase = path.join(storageDir, "uploads");
+    const listUploads = async () => {
+      try {
+        return await fs.readdir(uploadsBase, { recursive: true });
+      } catch {
+        return [];
+      }
+    };
+    const before = await listUploads();
+
+    for (const headers of [{}, { "x-user-id": alice.id }, { "x-session-id": "not-a-real-session", "x-user-id": alice.id }]) {
+      const form = new FormData();
+      form.append("report", new Blob(["%PDF-1.4 dummy"], { type: "application/pdf" }), "doc.pdf");
+      form.append("profileId", alice.id);
+
+      const res = await server.request("/api/reports/upload", { method: "POST", headers, body: form });
+      expect(res.status).toBe(401);
+    }
+
+    expect(await listUploads()).toEqual(before);
+    expect(before.filter((name) => name.includes("default"))).toEqual([]);
+  });
+
+  it("the public login user list and user endpoints never expose stored AI keys or insights", async () => {
+    const storageDir = path.join(tempDir, "storage");
+    await fs.mkdir(storageDir, { recursive: true });
+
+    server = await startTestServer({ storageDir });
+    const alice = await setupOwner(server, { name: "Alice", pin: "1234" });
+    const aliceSession = await login(server, { userId: alice.id, pin: "1234" });
+
+    const secret = "sk-test-not-a-real-key-0123456789";
+    const saved = await server.request("/api/insights/settings", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "x-session-id": aliceSession },
+      body: JSON.stringify({ enabled: true, provider: "openai", apiKey: secret })
+    });
+    expect(saved.status).toBe(200);
+
+    // Unauthenticated: only what the login picker needs.
+    const publicList = await server.request("/api/auth/users");
+    expect(publicList.status).toBe(200);
+    const publicBody = await publicList.json();
+    expect(publicBody.users).toEqual([{ id: alice.id, name: "Alice", isAdmin: true }]);
+
+    for (const pathname of ["/api/users", "/api/users/me"]) {
+      const res = await server.request(pathname, { headers: { "x-session-id": aliceSession } });
+      expect(res.status).toBe(200);
+      const text = await res.text();
+      expect(text).not.toContain(secret);
+      expect(text).not.toContain("aiSettings");
+      expect(text).not.toContain("pinHash");
+    }
   });
 });

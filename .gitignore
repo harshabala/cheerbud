@@ -1,21 +1,33 @@
-node_modules
+# Dependencies and build output
+node_modules/
+dist/
+build/
+out/
+coverage/
+*.tsbuildinfo
+
+# Environment and secrets (keep .env.example)
 .env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+
+# Runtime state, health data and logs (never commit these)
 uploads/*
 !uploads/.gitkeep
-dist/
-.DS_Store
-xcuserdata/
-*.xcuserstate
-*.tsbuildinfo
-.claude/launch.json
-.superpowers/
+/app-state.json
+/app-state.json.lock
 data/app-state.json
 data/app-state.json.lock
-storage/logs/
-*.traineddata
+*.lock
 storage/
+backups/
 ocr-cache/
 test-tmp/
+*.traineddata
+*.log
 cheerbud.db
 cheerbud.db-wal
 cheerbud.db-shm
@@ -25,3 +37,17 @@ identity.db-shm
 records.db
 records.db-wal
 records.db-shm
+
+# OS and editors
+.DS_Store
+.idea/
+.vscode/
+xcuserdata/
+*.xcuserstate
+
+# Local agent / tool folders
+.claude/
+.superpowers/
+.worktrees*/
+.aistudio/
+.brand-preview/

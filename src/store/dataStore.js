@@ -39,7 +39,9 @@ function createDataStore({
   const identity = createIdentityStore({ dbPath: path.join(storageDir, "identity.db") });
   const records = createMeasureStore({ dbPath: path.join(storageDir, "records.db") });
 
-  const stripPin = ({ pinHash: _pin, ...pub }) => pub;
+  // Users leave the store without their PIN hash or AI settings (which hold the
+  // user's own API key and last insight); read those through getUserAiSettings.
+  const stripPin = ({ pinHash: _pin, aiSettings: _ai, ...pub }) => pub;
   const notFound = () => httpError(404, "User not found");
   const subjectOf = (userId) => identity.getSubjectId(userId);
 
